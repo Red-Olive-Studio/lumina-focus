@@ -23,13 +23,31 @@ let queue = Promise.resolve();
 const schedule = items => (queue = queue.then(() => scheduleNow(items)).catch(() => {}));
 async function scheduleNow(items) {
   await Notifications.cancelAllScheduledNotificationsAsync();
-  for (const { at, body } of items.slice(0, 60)) { // iOS keeps at most 64
+  for (const { at, body, kind, done } of items.slice(0, 60)) { // iOS keeps at most 64
     if (!(at > Date.now()) || typeof body !== 'string') continue;
+    const alarm = kind === 'alarm', quiet = kind === 'quiet';
     await Notifications.scheduleNotificationAsync({
-      content: { title: 'Lumina', body: body.slice(0, 200) },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: 'lumina' },
-    });
+      content: { title: 'Lumina', body: body.slice(0, 200), sound: !quiet, ...(done && { categoryIdentifier: 'task', data: { id: done.id, key: done.key, text: body } }) },
+      // alarmClock is on time even in deep sleep; without the exact-alarm permission Android falls back to about on time
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: alarm ? 'alarm' : quiet ? 'quiet' : 'lumina', ...(alarm && { delivery: 'alarmClock' }) },
+    }).catch(() => {}); // one that can't be scheduled must not stop the rest
   }
+}
+
+// Android: three kinds, so each can be tuned or muted in the phone's settings. (A channel's sound can't be changed later.)
+async function setup() {
+  const tr = String(Intl.DateTimeFormat().resolvedOptions().locale).startsWith('tr'), { AndroidImportance: I, AndroidAudioUsage: U, AndroidAudioContentType: C } = Notifications;
+  if (Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync('lumina', { name: tr ? 'Görevler, öğünler, takvim' : 'Tasks, meals, calendar', importance: I.HIGH });
+    await Notifications.setNotificationChannelAsync('alarm', { name: tr ? 'Alarmlar ve zamanlayıcılar' : 'Alarms and timers', importance: I.MAX, sound: 'default', vibrationPattern: [0, 600, 300, 600, 300, 600],
+      audioAttributes: { usage: U.ALARM, contentType: C.SONIFICATION, flags: { enforceAudibility: false, requestHardwareAudioVideoSynchronization: false } } });
+    await Notifications.setNotificationChannelAsync('quiet', { name: tr ? 'Su, duruş, yürüyüş' : 'Water, posture, walks', importance: I.LOW, sound: null });
+  }
+  await Notifications.requestPermissionsAsync();
+  await Notifications.setNotificationCategoryAsync('task', [
+    { identifier: 'done', buttonTitle: tr ? 'Yapıldı' : 'Done', options: { opensAppToForeground: true } },
+    { identifier: 'later', buttonTitle: tr ? '10 dk sonra' : 'In 10 min', options: { opensAppToForeground: true } },
+  ]);
 }
 
 async function ics(url) {
@@ -48,19 +66,32 @@ export default function App() {
   const web = useRef(null);
   const dark = useColorScheme() === 'dark';
 
-  useEffect(() => {
-    (async () => {
-      if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('lumina', { name: 'Reminders', importance: Notifications.AndroidImportance.HIGH });
-      await Notifications.requestPermissionsAsync();
-    })().catch(() => {});
-  }, []);
+  const send = m => web.current?.injectJavaScript(`window.onNative && window.onNative(${JSON.stringify(m)});true;`);
+  const reply = (id, ok, value) => send({ id, ok, value });
 
-  const reply = (id, ok, value) => web.current?.injectJavaScript(`window.onNative && window.onNative(${JSON.stringify({ id, ok, value })});true;`);
+  // A button tapped on a notification waits here until the page is up, then goes to it once.
+  const ready = useRef(false), taps = useRef([]), handled = useRef(new Set());
+  const pass = () => { if (ready.current) for (const m of taps.current.splice(0)) send(m); };
+  function onTap(r) {
+    const act = r?.actionIdentifier, d = r?.notification?.request?.content?.data, k = r?.notification?.request?.identifier + '/' + act;
+    if (!['done', 'later'].includes(act) || typeof d?.id !== 'string' || handled.current.has(k)) return;
+    handled.current.add(k);
+    taps.current.push({ type: 'act', act, id: d.id, key: String(d.key), text: String(d.text) });
+    pass();
+  }
+  useEffect(() => {
+    const sub = Notifications.addNotificationResponseReceivedListener(r => { onTap(r); Notifications.clearLastNotificationResponseAsync().catch(() => {}); });
+    // the tap that started the app
+    Notifications.getLastNotificationResponseAsync().then(r => { if (r) { onTap(r); return Notifications.clearLastNotificationResponseAsync(); } }).catch(() => {});
+    queue = setup().catch(() => {}); // channels exist before anything is scheduled on them
+    return () => sub.remove();
+  }, []);
 
   function onMessage(e) {
     if (!String(e.nativeEvent.url).startsWith(SITE)) return; // only Lumina itself may ask
     let m;
     try { m = JSON.parse(e.nativeEvent.data); } catch { return; }
+    if (m.type === 'ready') { ready.current = true; pass(); }
     if (m.type === 'schedule' && Array.isArray(m.items)) schedule(m.items);
     if (m.type === 'ics') ics(m.url).then(v => reply(m.id, true, v), err => reply(m.id, false, String(err?.message || err)));
   }
@@ -74,6 +105,7 @@ export default function App() {
           source={{ uri: SITE }}
           style={styles.web}
           onMessage={onMessage}
+          onLoadStart={() => { ready.current = false; }}
           originWhitelist={['https://*']}
           // links to other sites open in the phone's browser, not inside Lumina
           onShouldStartLoadWithRequest={r => { if (r.url.startsWith(SITE)) return true; Linking.openURL(r.url).catch(() => {}); return false; }}

@@ -63,11 +63,24 @@ function dayOff(w, now) {
   return i < 0 ? null : (i - now.getDay() + 7) % 7;
 }
 
+// Which weekdays: "monday", "mon,thu", "mon and thu", "weekdays", "weekends", "hafta içi" -> [1, 4] (0 = Sunday), or null.
+function weekdays(s) {
+  s = s.toLocaleLowerCase('tr').trim();
+  if (/^(week ?days?|work ?days?|hafta ?içi)$/.test(s)) return [1, 2, 3, 4, 5];
+  if (/^(week ?ends?|hafta ?sonu)$/.test(s)) return [0, 6];
+  const ds = s.split(/\s*(?:,|&|\+| and | ve )\s*/).map(w => { w = w.replace(/(?<=day)s$/, ''); const i = WEEK.findIndex(d => w.length >= 3 && d.startsWith(w)); return i >= 0 ? i : HAFTA.findIndex(d => w.length >= 3 && d.startsWith(w)); });
+  return ds.length && ds.every(d => d >= 0) ? [...new Set(ds)].sort() : null;
+}
+// Does a repeating task come on this day? Without `days` it's every day.
+export const onDay = (x, key) => !x.days?.length || x.days.includes(keyDate(key).getDay());
+
 // Typing it all in the name works too: "14:30 Call mom", "tomorrow 9am Dentist", "Gym fri 6pm",
 // "9am Vitamins daily", "20m tea" (timer), "Read" (to-do), and in Turkish "yarın 9:00 Dişçi", "Vitamin her gün".
 // `days` = days from today.
 export function parseAdd(text, now = new Date()) {
   let s = text.trim().replace(/\s+/g, ' '), daily = false, days = null, m, d, time = '';
+  let rep = null; // "Invoices every monday 10:00", "Plan weekdays 9:30", "Gym her salı"
+  if ((m = s.match(/^(.+?) ((?:every|her) )?(\p{L}+(?: ?(?:,|&| and | ve ) ?\p{L}+)*|hafta (?:içi|sonu))((?: at)? \d{1,2}(?::\d{2})? ?(?:am|pm)?)?$/iu)) && (m[2] || /^(week|work|hafta)/i.test(m[3])) && (rep = weekdays(m[3]))) { daily = true; s = m[1] + (m[4] || ''); }
   if ((m = s.match(/ (daily|every ?day|her ?gün)$/i))) { daily = true; s = s.slice(0, m.index); }
   if ((m = s.match(/^(\d+(?:\.\d+)?) ?(m|mins?|minutes?|h|hrs?|hours?|dk|dakika|sa|saat)(?!\p{L}) ?(.*)$/iu)))
     return +m[1] > 0 ? { timer: true, min: +m[1] * (/^(h|sa)/i.test(m[2]) ? 60 : 1), label: m[3] } : null;
@@ -78,15 +91,18 @@ export function parseAdd(text, now = new Date()) {
   else if ((m = s.match(new RegExp(`^(.+?) (?:at )?${T}$`, 'i'))) && (m[3] || m[4]) && (t = clock(m[2], m[3], m[4]))) [time, s] = [t, m[1]];
   if (days === null && (m = s.match(/ (?:on )?(\p{L}+)$/iu)) && (d = dayOff(m[1], now)) !== null) { days = d; s = s.slice(0, m.index); }
   if (!time && (m = s.match(new RegExp(`^${T}$`, 'i'))) && (m[2] || m[3]) && clock(m[1], m[2], m[3])) return null; // "9am" alone is a time, not a name
-  return s ?{ time, title: s, daily, days: daily ? 0 : days ?? 0 } : null;
+  return s ?{ time, title: s, daily, days: daily ? 0 : days ?? 0, ...(rep && { rep }) } : null;
 }
 
 // Consecutive days a habit was done, counting today only once it's ticked.
-export function streak(done, id, now) {
-  const d = new Date(now);
-  if (!done[dayKey(d)]?.includes(id)) d.setDate(d.getDate() - 1);
+// `on`: only the days it's meant for count, so a Monday habit isn't broken by Tuesday.
+export function streak(done, id, now, on = () => true) {
+  const d = new Date(now), first = +addDays(d, -400);
+  const skip = () => { while (+d > first && !on(dayKey(d))) d.setDate(d.getDate() - 1); };
+  skip();
+  if (!done[dayKey(d)]?.includes(id)) { d.setDate(d.getDate() - 1); skip(); }
   let n = 0;
-  while (done[dayKey(d)]?.includes(id)) { n++; d.setDate(d.getDate() - 1); }
+  while (done[dayKey(d)]?.includes(id)) { n++; d.setDate(d.getDate() - 1); skip(); }
   return n;
 }
 
@@ -254,12 +270,12 @@ export async function unzip(buf) {
 
 // Google Calendar's own "new event" page, filled in: no sign-in or API key here, the user presses Save there.
 // A task with a time becomes a 30-minute event, a to-do an all-day one; a daily one repeats.
-export function gcalLink({ title, date, time, daily }) {
+export function gcalLink({ title, date, time, daily, days }) {
   const [y, mo, d] = date.split('-').map(Number), utc = ms => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, '');
   const at = time && +new Date(y, mo - 1, d, ...time.split(':').map(Number));
   const dates = time ? `${utc(at)}/${utc(at + 30 * 60000)}`
     : `${date.replace(/-/g, '')}/${dayKey(new Date(y, mo - 1, d + 1)).replace(/-/g, '')}`;
-  return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(title) + '&dates=' + dates + (daily ? '&recur=' + encodeURIComponent('RRULE:FREQ=DAILY') : '');
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(title) + '&dates=' + dates + (daily ? '&recur=' + encodeURIComponent(days?.length ? 'RRULE:FREQ=WEEKLY;BYDAY=' + days.map(d => DAYS[d]).join() : 'RRULE:FREQ=DAILY') : '');
 }
 
 // The video-call link in an event (Meet, Zoom, Teams, Webex, Whereby), so "Join" is one click.

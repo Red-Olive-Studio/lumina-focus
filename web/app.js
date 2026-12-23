@@ -1,6 +1,9 @@
-import { hm, nowMin, dayKey, keyDate, addDays, dayLabel, inWindow, since, nextPhase, phaseLen, fmt, dur, until, soon, normTime, parseAdd, parseWhen, streak, clockOf, calEvents, byDay, allowedWin, resizeMeals, icsUrl, pruneIcs, unzip, gcalLink, newer } from './logic.js';
+import { hm, nowMin, dayKey, keyDate, addDays, dayLabel, inWindow, since, nextPhase, phaseLen, fmt, dur, until, soon, normTime, parseAdd, parseWhen, streak, clockOf, calEvents, byDay, allowedWin, resizeMeals, icsUrl, pruneIcs, unzip, gcalLink, newer, onDay } from './logic.js';
 import { tr, LANG, LOC, trDom } from './i18n.js';
 import { timeField, segSelect, swatches } from './ui.js';
+import { phoneAlerts, focusAhead } from './phone.js';
+import { createSync } from './sync.js';
+import { SYNC } from './config.js';
 
 const desk = window.desk; // undefined in the browser build
 const TEST = new URLSearchParams(location.search).has('test'); // Ctrl+Shift+T, or `npm run test-mode`
@@ -19,7 +22,7 @@ const MEALS_V4 = [['breakfast', 'Breakfast', 3], ['snack1', 'Morning snack', 5],
 const PRESETS = [
   ['water', '💧', 'Drink water', 45, true], ['posture', '🪑', 'Sit tall', 20, true], ['walk', '🚶', 'Stand and walk', 30, true],
   ['eyes', '🔭', 'Look far for 20 s', 20, false], ['stretch', '🧘', 'Stretch neck and wrists', 50, false],
-  ['breathe', '🫁', 'Three slow breaths', 60, false], ['air', '🪟', 'Fresh air', 120, false],
+  ['breathe', '🌬️', 'Three slow breaths', 60, false], ['air', '🌿', 'Fresh air', 120, false],
   ['commit', '💾', 'Save and commit', 60, false], ['inbox', '📨', 'Check messages', 90, false],
 ];
 const preset = ([id, icon, text, every, on]) => ({ id, icon, text, every, on });
@@ -28,6 +31,8 @@ const DEFAULT = {
   settings: {
     focus: 25, short: 5, long: 15, longEvery: 0, autoNext: true, sound: true, volume: 70, alert: 'popup', theme: 'system',
     wake: '07:00', bed: '23:30', login: false, prep: 30, sleepMin: 90, sleepAction: 'sleep', taskLead: 0, gcal: false, pipAt: 'br',
+    coach: true, workAt: '09:00', workEnd: '18:00', workDays: [1, 2, 3, 4, 5], // a push to start, a look back at the end
+    phoneGap: 60, // phone, while closed: body reminders at most this often (minutes, 0 = none)
   },
   meals: resizeMeals([], 3), // [{ id, title, time }], as many as you like
   lock: { on: false, rules: [], meetings: true }, // focus lock: app names or words from tab titles allowed during focus
@@ -73,7 +78,7 @@ function load() {
   if (t - s.seen > 10 * MIN) { // app was closed: start fresh instead of replaying missed alerts
     s.lastBreak = t;
     s.last = {};
-    s.pomo = { ...d.pomo, left: phaseLen('focus', s.settings) };
+    if (!window.ReactNativeWebView) s.pomo = { ...d.pomo, left: phaseLen('focus', s.settings) }; // on the phone focus went on, with notifications: tick() catches up
   }
   if (!saved.v) { // one-time upgrade from dailydoro / Lumina 0.2 data
     s.tasks = s.tasks.filter(x => !['breakfast', 'lunch', 'dinner'].includes(x.id)); // meals are their own thing now
@@ -90,6 +95,10 @@ function load() {
     for (const p of PRESETS) if (!s.reminders.some(r => r.id === p[0])) s.reminders.push({ ...preset(p), on: false });
     s.v = 4;
   }
+  if (s.v < 5) { // a one-off's date is now always the calendar date: "05:30 tonight" used to carry the evening's date
+    for (const x of s.tasks) if (!x.daily && x.time && x.date === today && hm(x.time) < hm(s.settings.wake) && !s.done[today]?.includes(x.id)) x.date = dayKey(addDays(keyDate(today), 1));
+    s.v = 5;
+  }
   s.log = s.log.filter(x => x.at > t - 8 * 864e5);
   for (const k in s.hidden) if (s.hidden[k] < t) delete s.hidden[k];
   for (const k in s.notes) if (s.notes[k].at < t - 90 * 864e5) delete s.notes[k]; // meeting notes stay 90 days
@@ -98,36 +107,46 @@ function load() {
     delete s.settings.calUrls;
   }
   for (const tm of s.timers) if (tm.off) tm.power = 'shutdown'; // 0.3 "turn off PC" timers
-  // Unfinished to-dos (no time) come along to today; past events and finished one-offs drop off.
-  for (const x of s.tasks) if (!x.daily && !x.time && x.date < today && !s.done[x.date]?.includes(x.id)) x.date = today;
-  s.tasks = s.tasks.filter(x => x.daily || x.date >= today);
   for (const id in s.fired) if (s.fired[id] < today) delete s.fired[id];
   s.power = null; // a pending sleep/shutdown never survives a restart: its Cancel button is gone
   for (const tm of s.timers) delete tm.warned; // a sleep timer still running warns again
   for (const r of s.reminders) if (r.id === 'eyes' && /^Look far away(, 20s| for 20 seconds)$/.test(r.text)) r.text = 'Look far for 20 s'; // older wordings, only if unedited
+  for (const r of s.reminders) r.icon = { '🫁': '🌬️', '🪟': '🌿' }[r.icon] || r.icon; // Windows 10 can't show the first two
   const old = dayKey(t - 400 * 864e5); // keep a year of habit ticks and focus stats
   for (const k in s.done) if (k < old) delete s.done[k];
   for (const k in s.stats) if (k < old) delete s.stats[k];
   if (TEST && fresh) seed(s, t, today);
   return s;
 }
+// Unfinished one-offs come along to today until they're done or removed; finished ones from earlier days leave.
+let rolled = '';
+function rollOver() {
+  const k = dk();
+  if (rolled === k) return;
+  rolled = k;
+  S.tasks = S.tasks.filter(x => x.daily || taskDay(x) >= k || !isDone(x));
+  const carry = () => { for (const x of S.tasks) if (!x.daily && taskDay(x) < k) { x.since ??= x.date; x.date = k; x.time = ''; x.alarm = false; } }; // its time has passed: a to-do now
+  sync ? sync.auto(carry) : carry();
+}
 let lastSave = 0;
-const save = () => { lastSave = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
-addEventListener('pagehide', save);
-document.addEventListener('visibilitychange', () => document.hidden && save());
+const save = () => { lastSave = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} sync?.saved(); };
+let sync = null; // set at the end, when signed-in devices are possible at all
+const saveAll = () => { save(); sync?.flush(); };
+addEventListener('pagehide', saveAll);
+document.addEventListener('visibilitychange', () => document.hidden && saveAll());
 // Desktop: a copy of everything on disk (next to the app's data), so an update, a reinstall or cleared app storage
 // never means adding calendars and settings again. Written shortly after each change and every 10 minutes.
-const backup = () => { try { desk?.backup(JSON.stringify(Object.fromEntries(Object.keys(localStorage).filter(k => k.startsWith('lumina')).map(k => [k, localStorage.getItem(k)])))); } catch {} };
+const backup = () => { try { desk?.backup(JSON.stringify(Object.fromEntries(Object.keys(localStorage).filter(k => k.startsWith('lumina') && k !== 'lumina:sync').map(k => [k, localStorage.getItem(k)])))); } catch {} };
 let planKey = '', backupT;
 const changed = () => { save(); renderRems(); planKey = ''; tick(); clearTimeout(backupT); backupT = setTimeout(backup, 2000); };
 
 // A sample day around "now" so every kind of item and alert can be tried in test mode.
 function seed(s, t, k) {
-  const at = m => clockOf(t + m * MIN), plus = n => dayKey(addDays(keyDate(k), n));
+  const at = m => clockOf(t + m * MIN), on = m => dayKey(t + m * MIN), plus = n => dayKey(addDays(keyDate(k), n));
   s.tasks.push(
-    { id: 'x1', title: 'Reply to Ana', time: at(-25), date: k },
-    { id: 'x2', title: 'Call the bank', time: at(4), date: k, alarm: true },
-    { id: 'x3', title: 'Send the invoice', time: at(16), date: k },
+    { id: 'x1', title: 'Reply to Ana', time: at(-25), date: on(-25) },
+    { id: 'x2', title: 'Call the bank', time: at(4), date: on(4), alarm: true },
+    { id: 'x3', title: 'Send the invoice', time: at(16), date: on(16) },
     { id: 'x4', title: 'Write the project brief', time: '', date: k },
     { id: 'x5', title: 'Read 20 pages', time: '', daily: true },
     { id: 'x6', title: 'Dentist', time: '10:00', date: plus(1) },
@@ -161,6 +180,7 @@ function el(tag, props = {}, ...kids) {
   return e;
 }
 const ICON = {
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
   repeat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></svg>',
   x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
@@ -195,23 +215,44 @@ function sfx(kind) {
   } catch {}
 }
 
-// ---- alerts: one current alert, a toast here and the corner widget when you're elsewhere ----
-let alert = null, idleSec = 0;
+// ---- alerts: one on show, the rest wait their turn; a toast here and the corner widget when you're elsewhere ----
+let alert = null, waiting = [], idleSec = 0, lastSfx = 0, told = false; // told: the phone already delivered what is due now
 // acts: [[label, fn], ...]; ring = alarm that repeats until you answer it (up to 5 minutes)
 // icon = a nudge: a quiet reminder with nothing to tick off, shown in a softer style.
-function notify(text, sound, acts = [], ring = false, icon = '') {
+// key = what it's about: a newer alert about the same thing takes the older one's place.
+function notify(text, sound, acts = [], ring = false, icon = '', key = '') {
   text = text.raw ?? tr(text); // { raw }: the user's own words, shown as typed
-  sfx(ring ? 'alarm' : sound);
+  key ||= text;
+  if (told) ring = false;
+  const a = { text, acts, ring, icon, key, at: Date.now() }, front = !alert || alert.key === key || rankOf(a) > rankOf(alert) || (idleSec >= AWAY && rankOf(a) === rankOf(alert)); // away from the PC: the newest is on top when you look
+  if (!told && (front || !ring) && (ring || Date.now() - lastSfx > 1500)) { sfx(ring ? 'alarm' : sound); lastSfx = Date.now(); } // several at once: one sound
   if (S.settings.alert === 'sound' && !ring) return;
-  if (alert?.ring && !ring) return; // a ringing alarm stays until it's answered
-  alert = { text, acts, ring, icon, real: Date.now(), rang: Date.now() };
-  renderAlert();
-  const say = $(ring ? 'sayNow' : 'say'); say.textContent = ''; setTimeout(() => { say.textContent = text; }, 50); // screen readers
+  waiting = waiting.filter(x => x.key !== key);
+  if (!front) { waiting.push(a); renderAlert(); }
+  else { if (alert && alert.key !== key) waiting.unshift(alert); showAlert(a); }
   if (!icon) desk?.flash();
   if (!desk && !document.hasFocus() && window.Notification?.permission === 'granted') // phones only show notifications from the service worker
     try { navigator.serviceWorker?.controller ? navigator.serviceWorker.ready.then(r => r.showNotification('Lumina', { body: text, icon: 'icon.png' })) : new Notification('Lumina', { body: text }); } catch {}
 }
-const nudge = (text, icon) => notify(text, 'remind', [], false, icon);
+const nudge = (text, icon, key) => notify(text, 'remind', [], false, icon, key);
+// A ringing alarm goes first, then normal alerts, then nudges. One that rang for 5 minutes unanswered stays, but lets others by.
+const rankOf = a => a.ring && Date.now() - (a.real ?? Date.now()) < 5 * MIN ? 2 : a.icon ? 0 : 1;
+function showAlert(a) {
+  alert = a;
+  a.real ??= Date.now(); a.rang = Date.now(); a.until = 0;
+  renderAlert();
+  const say = $(a.ring ? 'sayNow' : 'say'); say.textContent = ''; setTimeout(() => { say.textContent = a.text; }, 50); // screen readers
+}
+function nextAlert() {
+  alert = null;
+  waiting = waiting.filter(a => a.ring || Date.now() - a.at < 30 * MIN); // too old to matter
+  const a = waiting.reduce((x, y) => !x || rankOf(y) > rankOf(x) ? y : x, null);
+  if (!a) return renderAlert();
+  waiting = waiting.filter(x => x !== a);
+  showAlert(a);
+  if (rankOf(a) === 2) sfx('alarm');
+}
+function dropAlerts(key) { waiting = waiting.filter(a => a.key !== key); if (alert?.key === key) nextAlert(); else renderAlert(); }
 function renderAlert() {
   $('toast').hidden = !alert;
   document.body.classList.toggle('ringing', !!alert?.ring);
@@ -219,21 +260,23 @@ function renderAlert() {
   $('toast').classList.toggle('nudge', !!alert.icon);
   $('toastIcon').textContent = alert.icon;
   $('toastText').textContent = alert.text;
+  $('toastMore').textContent = waiting.length ? '+' + waiting.length : '';
   $('toastActs').replaceChildren(...alert.acts.map(([l], i) => l === 'Done'
     ? el('button', { className: 'tick', innerHTML: ICON.check, title: 'Done', ariaLabel: 'Done', onclick: () => act(i) })
     : el('button', { className: 'soft small', textContent: l, onclick: () => act(i) })));
 }
-function clearAlert() { const p = alert?.acts.some(a => a[1] === cancelPower); alert = null; renderAlert(); p ? cancelPower() : tick(); } // dismissing a shutdown warning cancels it
+function clearAlert() { const p = alert?.acts.some(a => a[1] === cancelPower); nextAlert(); p ? cancelPower() : tick(); } // dismissing a shutdown warning cancels it
 function act(i) { const a = alert?.acts[i]; clearAlert(); a?.[1](); }
 const later = z => ['In 10 min', () => { S.snooze.push({ ...z, at: now() + 10 * MIN }); save(); }];
-const taskAlert = t => notify({ raw: t.meal ? tr(t.title) : t.title }, 'alarm', [['Done', () => setDone(t, true)], later({ id: t.id, text: t.title })], !!t.alarm);
+const nameOf = x => x.meal || x.id === 'vitamins' ? tr(x.title) : x.title; // Lumina's own names are translated, yours are shown as typed
+const taskAlert = t => notify({ raw: nameOf(t) }, 'alarm', [['Done', () => setDone(t, true)], later({ id: t.id, text: t.title })], !!t.alarm, '', 'task:' + t.id);
 
 // Sleep / shut down / lock: a warning 5 minutes before and again 1 minute before, each with Cancel; then it happens.
 // Asleep at the desk, you miss the warnings and it goes ahead. Test mode only pretends.
 const POWER = { sleep: 'goes to sleep', shutdown: 'shuts down', lock: 'locks' };
 function powerWarn() {
   const p = S.power, n = Math.max(1, Math.round((p.at - now()) / MIN));
-  notify(`${p.why}. PC ${POWER[p.action]} in ${n} min.`, 'alarm', [['Cancel', cancelPower]], true);
+  notify(`${p.why}. PC ${POWER[p.action]} in ${n} min.`, 'alarm', [['Cancel', cancelPower]], true, '', 'power');
 }
 function powerSoon(action, why, at, timer) {
   at = Math.max(at, now() + MIN); // started late (Lumina opened after the time): still a minute to cancel
@@ -245,6 +288,7 @@ function powerSoon(action, why, at, timer) {
 function cancelPower() {
   if (S.power?.timer) S.timers = S.timers.filter(x => x.id !== S.power.timer);
   S.power = null;
+  dropAlerts('power');
   changed();
 }
 const sleepTimer = () => S.timers.find(x => x.id === 'sleep');
@@ -274,13 +318,16 @@ const log = (text, x = {}) => { S.log.push({ at: now(), text, ...x }); };
 // One entry per stretch the timer ran: focus, break or long break, from start to stop.
 function endStretch(ms) {
   const P = S.pomo;
+  if (P.running) ms = Math.min(ms, P.endsAt); // the PC slept or Lumina was closed past the end
   if (P.from && ms - P.from >= MIN) S.log.push({ at: P.from, end: ms, text: P.phase === 'focus' ? 'Focus' : P.phase === 'long' ? 'Long break' : 'Break', kind: P.phase === 'focus' ? 'focus' : 'break' });
+  if (P.from && P.phase === 'focus' && ms - P.from >= MIN) { const x = S.tasks.find(y => y.id === P.task); if (x) { x.spent = (x.spent || 0) + Math.round((ms - P.from) / 1000); S.log.at(-1).text = 'Focus: ' + x.title; } }
   P.from = 0;
 }
 
 // ---- day items: your tasks, habits and meals ----
 const dailyMs = (time, ms = now()) => dayStart(ms) + since(hm(time), hm(S.settings.wake)) * MIN;
-const taskMs = t => !t.time ? null : t.daily || t.date === dk() ? dailyMs(t.time) : +keyDate(t.date) + hm(t.time) * MIN;
+const taskMs = t => !t.time ? null : t.daily ? dailyMs(t.time) : +keyDate(t.date) + hm(t.time) * MIN;
+const taskDay = t => t.time ? dk(taskMs(t)) : t.date; // the day it shows under: 05:30 tomorrow, before wake-up, is still tonight
 const meals = () => S.meals.filter(m => m.time && !S.hidden[`meal:${m.id}@${dk()}`]).map(m => ({ id: 'meal:' + m.id, title: m.title || 'Meal', time: m.time, daily: true, meal: true }));
 // Removing an imported event or a meal hides it (until it's over), since the next sync would bring it back.
 const evKey = e => `ev:${e.start}:${e.title}`;
@@ -318,35 +365,37 @@ function hide(key, until, title) { S.hidden[key] = until; log('Removed: ' + titl
 // Shown even in "sound only" mode: a mis-click needs a way back.
 function undoable(text, fn) {
   if (alert?.ring) return; // never hide a ringing alarm or a shutdown's Cancel
-  alert = { text: tr(text), acts: [['Undo', () => { fn(); changed(); }]], ring: false, icon: '↩', real: Date.now(), rang: Date.now() };
-  renderAlert();
+  if (alert && alert.key !== 'undo') waiting.unshift(alert);
+  showAlert({ text: tr(text), acts: [['Undo', () => { fn(); changed(); }]], ring: false, icon: '↩', key: 'undo', at: Date.now() });
 }
-const todays = () => [...meals(), ...S.tasks.filter(t => t.daily || t.date === dk())];
+const todays = () => [...meals(), ...S.tasks.filter(t => t.daily ? onDay(t, dk()) : taskDay(t) === dk())];
 // Minutes of heads-up before a task: its own, or the default from Settings. Meals have their cook-or-order nudge instead.
 const taskLead = x => x.meal ? 0 : x.lead ?? S.settings.taskLead;
-const doneKey = t => t.daily ? dk() : t.date;
+const doneKey = t => t.daily ? dk() : t.since ?? t.date; // a carried-over task keeps its first date here, so a tick made on any device, any day, still counts
 const isDone = t => (S.done[doneKey(t)] || []).includes(t.id);
 function setDone(t, on) {
   const d = S.done[doneKey(t)] ||= [];
-  if (on && !d.includes(t.id)) { d.push(t.id); sfx('remind'); log('Done: ' + t.title); }
+  if (on && !d.includes(t.id)) { d.push(t.id); sfx('remind'); log('Done: ' + t.title); if (S.pomo.task === t.id) dropFocusTask(); }
   if (!on && d.includes(t.id)) { d.splice(d.indexOf(t.id), 1); log('Not done: ' + t.title); }
   changed();
 }
 
 // ---- focus: optional long breaks; every session and break is counted per day ----
-const stat = () => S.stats[dk()] ||= { focus: 0, sessions: 0, breaks: 0 };
+const stat = (ms = now()) => S.stats[dk(ms)] ||= { focus: 0, sessions: 0, breaks: 0 };
 const pomoLeft = ms => S.pomo.running ? (S.pomo.endsAt - ms) / 1000 : S.pomo.left;
 const liveFocus = ms => S.pomo.phase === 'focus' ? Math.max(0, phaseLen('focus', S.settings) - Math.max(0, pomoLeft(ms))) : 0;
+// ts: when the timer last changed, for sync. A phase that ran out counts from its end; your own tap from now.
+const tapped = P => { P.ts = Math.max(now(), (P.ts || 0) + 1); P.mine = true; };
 function go(ms, run) {
-  const P = S.pomo;
+  const P = S.pomo, day = stat(P.running ? Math.min(ms, P.endsAt) : ms); // counts for the day it happened
   endStretch(ms);
   if (P.phase === 'focus') {
     const e = liveFocus(ms);
-    if (e >= 60) stat().focus += e;
-    if (e >= 300) stat().sessions++;
+    if (e >= 60) day.focus += e;
+    if (e >= 300) day.sessions++;
   } else S.lastBreak = ms;
   [P.phase, P.round] = nextPhase(P.phase, P.round, S.settings);
-  if (P.phase !== 'focus') stat().breaks++;
+  if (P.phase !== 'focus') day.breaks++;
   P.left = phaseLen(P.phase, S.settings);
   P.running = run;
   P.away = false;
@@ -359,14 +408,24 @@ function toggle() {
   const P = S.pomo, ms = now();
   if (P.running) { P.left = Math.max(0, pomoLeft(ms)); P.running = false; endStretch(ms); sfx('pause'); }
   else { P.endsAt = ms + P.left * 1000; P.running = true; P.away = false; P.from = ms; }
+  tapped(P);
   save(); tick();
 }
+// Focus on one task: its name shows by the timer and the time counts for it.
+function focusOn(x) {
+  const P = S.pomo, ms = now();
+  if (P.running && P.phase === 'focus') { endStretch(ms); P.from = ms; } // what ran until now belonged to something else
+  else if (P.phase !== 'focus') go(ms, true);
+  P.task = x.id;
+  if (!P.running) toggle(); else { tapped(P); save(); planKey = ''; tick(); }
+}
+function dropFocusTask() { const P = S.pomo, ms = now(); if (P.running && P.phase === 'focus') { endStretch(ms); P.from = ms; } delete P.task; tapped(P); }
 // The Break / Focus button: skip to the other phase and start it.
-const switchPhase = () => { go(now(), true); tick(); };
+const switchPhase = () => { go(now(), true); tapped(S.pomo); save(); tick(); };
 
 // ---- phone app (Expo): the page runs in a WebView; the app fetches calendars and schedules notifications that fire while it's closed ----
 const nat = window.ReactNativeWebView, natCalls = new Map();
-window.onNative = m => { const c = natCalls.get(m.id); natCalls.delete(m.id); c?.[m.ok ? 0 : 1](m.value); };
+window.onNative = m => { if (m.type === 'act') return phoneAct(m); const c = natCalls.get(m.id); natCalls.delete(m.id); c?.[m.ok ? 0 : 1](m.value); };
 const natCall = (type, x = {}) => new Promise((ok, no) => {
   const id = String(Math.random()).slice(2);
   natCalls.set(id, [ok, no]);
@@ -378,18 +437,18 @@ const fetchIcs = desk ? desk.ics : nat ? url => natCall('ics', { url }) : null; 
 let lastSched = '';
 function schedulePhone(t) {
   if (!nat) return;
-  const items = [];
-  for (const i of [...curPlan.up, ...curPlan.days.flatMap(([, xs]) => xs)]) {
-    if (i.kind === 'remind' || !i.ms || i.allDay || (i.ev && leadOf(i.ev) < 0)) continue;
-    const at = i.kind === 'event' ? i.ev.start - leadOf(i.ev) * MIN : i.ms;
-    const body = i.kind === 'event' ? `${i.title} at ${clockOf(i.ev.start)}` : i.kind === 'timer' ? `${i.title} is done` : i.kind === 'focus' ? (S.pomo.phase === 'focus' ? 'Focus done. Short break.' : 'Break over. Back to focus.') : i.kind === 'prep' ? `Cook or order ${i.meal.title.toLowerCase()}` : i.title;
-    if (at > t) items.push({ at, body: tr(body) });
-    const lead = i.task ? taskLead(i.task) : 0;
-    if (lead > 0 && i.ms - lead * MIN > t) items.push({ at: i.ms - lead * MIN, body: tr(`${i.title} at ${clockOf(i.ms)}`) });
-  }
-  items.sort((a, b) => a.at - b.at).splice(60);
+  const items = phoneAlerts(S, t, tr, 60, !(sync?.on() && S.pcDay && t - keyDate(S.pcDay) < 4 * 864e5)); // a PC in use does the start and end of work
   const key = JSON.stringify(items);
   if (key !== lastSched) { lastSched = key; nat.postMessage(JSON.stringify({ type: 'schedule', items })); }
+}
+
+// Done or "In 10 min" tapped on a phone notification.
+function phoneAct({ act, id, key, text }) {
+  tick(); // show what's due first, so the answer below also clears it here
+  if (act === 'done') { const d = S.done[key] ||= []; if (!d.includes(id)) { d.push(id); log('Done: ' + text); } }
+  if (act === 'later') S.snooze.push({ id, key, text, at: now() + 10 * MIN });
+  dropAlerts('task:' + id);
+  changed();
 }
 
 // ---- calendars: named iCal links, fetched by the desktop or phone app every 15 minutes ----
@@ -495,12 +554,22 @@ function lockCmd(c) {
 }
 function tick() {
   const t = now(), s = S.settings, g = S.guards, P = S.pomo, k = dk(t);
+  // The phone app was closed or in a pocket: its notifications already told you, so catch up without ringing again.
+  told = !!nat && t - S.seen > MIN;
+  if (told) {
+    const past = focusAhead(P, s, S.seen).filter(x => x.at <= t);
+    for (const x of past) { go(x.at, !x.stop); P.ts = x.at - (x.stop === 'pause' ? 1 : 0); } // a PC that went on beats this phone's own pause
+    if (past.at(-1)?.stop) notify(past.at(-1).stop === 'pause' ? 'Focus paused.' : P.phase === 'focus' ? 'Break over. Back to focus.' : 'Focus done. Short break.', 'remind', [[P.phase === 'focus' ? 'Start focus' : 'Start break', toggle]], false, '', 'focus');
+  }
 
+  if (desk && sync?.on()) S.pcDay = k;
+  rollOver();
   if (P.running && t >= P.endsAt) {
-    const wasFocus = P.phase === 'focus';
-    go(t, s.autoNext);
+    const wasFocus = P.phase === 'focus', end = P.endsAt;
+    go(t - end < 5000 ? end : t, s.autoNext); // from the exact end, so every device has the same next phase
+    P.ts = end;
     notify(wasFocus ? (P.phase === 'long' ? 'Focus done. Long break.' : 'Focus done. Short break.') : 'Break over. Back to focus.',
-      wasFocus ? 'done' : 'alarm', s.autoNext ? [] : [[wasFocus ? 'Start break' : 'Start focus', toggle]]);
+      wasFocus ? 'done' : 'alarm', s.autoNext ? [] : [[wasFocus ? 'Start break' : 'Start focus', toggle]], false, '', 'focus');
   }
   const due = S.snooze.filter(z => t >= z.at);
   S.snooze = S.snooze.filter(z => t < z.at);
@@ -523,7 +592,7 @@ function tick() {
   if (S.power && t >= S.power.at) {
     const a = S.power.action, late = t - S.power.at > 2 * MIN; // e.g. the PC was asleep: don't act on an old countdown
     S.power = null;
-    if (alert?.acts.some(x => x[1] === cancelPower)) { alert = null; renderAlert(); }
+    dropAlerts('power');
     if (late) save();
     else if (TEST) notify(`Test: the PC would ${{ sleep: 'go to sleep', shutdown: 'shut down', lock: 'lock' }[a]} now.`, 'remind');
     else desk?.power(a);
@@ -534,6 +603,7 @@ function tick() {
   for (const x of todays()) if (x.time && !isDone(x)) {
     const ms = taskMs(x);
     once('task:' + x.id, ms, () => taskAlert(x));
+    if (t >= ms) continue; // due: its heads-up is no longer news
     if (taskLead(x) > 0) once('lead:' + x.id, ms - taskLead(x) * MIN, () => notify(`${x.title} at ${x.time}`, 'remind'));
     if (x.meal && +s.prep > 0) once('prep:' + x.id, ms - s.prep * MIN, () => notify(`Cook or order ${x.title.toLowerCase()}`, 'remind'));
   }
@@ -545,26 +615,53 @@ function tick() {
   if (away) {
     S.lastBreak = t;
     for (const r of S.reminders) S.last[r.id] = t;
-    if (P.running && P.phase === 'focus') {
+    if (P.running && P.phase === 'focus' && P.mine !== false) { // not when it was started on the phone, away from this PC
       const gone = t - idleSec * 1000;
       endStretch(gone);
       P.left = Math.min(phaseLen('focus', s), pomoLeft(t) + idleSec);
-      P.running = false; P.away = gone; stat().breaks++;
+      P.running = false; P.away = gone; stat().breaks++; tapped(P);
     }
   } else if (P.away) {
     if (P.away > 1) S.log.push({ at: P.away, end: t, text: 'Away from the screen', kind: 'break' }); // older data stored `true`
     P.away = false;
-    notify('Welcome back. Focus paused.', 'remind', [['Continue', toggle]]);
+    notify('Welcome back. Focus paused.', 'remind', [['Continue', toggle]], false, '', 'focus');
   }
-  if (awake && !away && !quiet) for (const r of S.reminders) {
-    if (!r.on) continue;
-    S.last[r.id] ??= t;
-    if (t - S.last[r.id] >= r.every * MIN) { S.last[r.id] = t; planKey = ''; nudge(r.text, r.icon || '🔔'); }
+  const busy = inMeeting(t); // body reminders wait until the meeting is over
+  if (desk && idleSec < 30 && P.running) P.mine = true; // at this PC now, wherever it was started
+  if (awake && !away && !quiet && !busy) {
+    const on = S.reminders.filter(r => r.on), left = r => S.last[r.id] + r.every * MIN - t;
+    for (const r of on) S.last[r.id] ??= t;
+    if (on.some(r => left(r) <= 0)) { // one is due: those due within 10 minutes come along, so it's one interruption instead of three
+      const due = on.filter(r => left(r) <= Math.min(10, r.every / 2) * MIN);
+      for (const r of due) S.last[r.id] = t;
+      planKey = '';
+      if (due.length === 1) nudge(due[0].text, due[0].icon || '🔔');
+      else nudge({ raw: due.map(r => `${r.icon || ''} ${tr(r.text)}`.trim()).join(' · ') }, '🔔');
+    }
   } else if (!away) for (const r of S.reminders) S.last[r.id] = Math.floor(t / MIN) * MIN; // night or paused: start counting again, no burst afterwards (whole minutes: the plan redraws once a minute, not every second)
+  // Working alone, nobody asks: a push when the workday starts without you (and once more an hour later), and a look back at its end.
+  if (s.coach && !away && !quiet && !busy && awake && s.workDays.includes(keyDate(k).getDay())) {
+    const from = dailyMs(s.workAt, t), to = dailyMs(s.workEnd, t), first = id => S.fired[id] !== k && (S.fired[id] = k);
+    const left = todays().filter(x => !x.meal && !x.daily && !isDone(x)), n = todays().filter(x => !x.meal && isDone(x)).length;
+    if (t >= from + 15 * MIN && t < to && !P.running && stat().focus + liveFocus(t) < 60) {
+      if (first('start') ? (S.startAt = t) : t - S.startAt >= 60 * MIN && first('start2')) {
+        const x = left.find(y => !y.time || taskMs(y) <= t) || left[0];
+        notify(x ? `Ready to start? First up: ${x.title}` : 'Ready to start? Pick one thing and begin.', 'remind', [['Start focus', () => x ? focusOn(x) : toggle()]], false, '', 'coach');
+      }
+    }
+    if (t >= to && t < to + 180 * MIN && (n || left.length || stat().focus) && first('wrap')) {
+      const over = left.filter(x => !x.time || taskMs(x) <= t);
+      notify(`Workday over: ${dur(stat().focus)} focus, ${n} done, ${over.length} left.`, 'done', over.length ? [['Move to tomorrow', () => {
+        const next = dayKey(addDays(keyDate(k), 1));
+        for (const x of over) if (S.tasks.includes(x)) { x.since ??= x.date; x.date = next; }
+        log(`Moved to tomorrow: ${over.length}`); changed();
+      }]] : [], false, '', 'coach');
+    }
+  }
   const atScreen = (t - S.lastBreak) / MIN;
-  if (g.screen && awake && !quiet && P.phase === 'focus' && atScreen >= g.screenLimit && t - (S.last.screen || 0) >= 30 * MIN) {
+  if (g.screen && awake && !quiet && !busy && P.phase === 'focus' && atScreen >= g.screenLimit && t - (S.last.screen || 0) >= 30 * MIN) {
     S.last.screen = t;
-    nudge(`${dur(atScreen * 60)} on screen. Look away.`, '🔭');
+    nudge(`${dur(atScreen * 60)} on screen. Look away.`, '🔭', 'screen');
   }
   if (g.sleep && !awake && !away && !quiet && t - (S.last.sleep || 0) >= 15 * MIN) {
     S.last.sleep = t;
@@ -585,9 +682,15 @@ function tick() {
     const r = Date.now();
     if (alert.ring && r - alert.rang >= 20000 && r - alert.real < 300000) { alert.rang = r; sfx('alarm'); }
     // A normal alert stays until you've been back at the PC for a minute; an alarm stays until you answer it.
-    if (!alert.ring) { alert.until ??= r + 60000; if (r > alert.until) { alert = null; renderAlert(); } }
+    // With others waiting each gets 20 seconds, and an alarm that stopped ringing goes to the back of the line.
+    if (rankOf(alert) < 2 && (!alert.ring || waiting.length)) {
+      alert.until ||= r + (waiting.length ? 20000 : alert.key === 'coach' ? 10 * MIN : 60000);
+      if (waiting.length) alert.until = Math.min(alert.until, r + 20000);
+      if (r > alert.until) { const old = alert; nextAlert(); if (old.ring) { waiting.push(old); renderAlert(); } }
+    }
   }
   S.seen = t;
+  told = false;
   if (Date.now() - lastSave > 15000) save(); // the whole state is big; real changes save right away
   render(t);
 }
@@ -618,22 +721,24 @@ function plan(t) {
   for (const i of its) {
     if (i.ms === null || i.ongoing) nowL.push(i);
     else if (i.ms > t) { if (i.ms < end && (i.kind !== 'remind' || i.ms < bedMs)) up.push(i); }
-    // Due: "now" for 5 minutes, then "missed" until 2 hours have passed; older is behind you.
-    else if (i.task && t - i.ms < GRACE) nowL.push({ ...i, late: t - i.ms > 5 * MIN });
+    // Due: "now" for 5 minutes, then "missed" until you do or remove it. A meal is behind you after 2 hours.
+    else if (i.task && (!i.task.meal || t - i.ms < GRACE)) nowL.push({ ...i, late: t - i.ms > 5 * MIN });
   }
   nowL.sort((a, b) => (a.ms ?? Infinity) - (b.ms ?? Infinity));
   up.sort((a, b) => a.ms - b.ms);
+  const next = up.find(i => i.kind === 'remind'); // only the next body reminder: all of them would crowd out your own plans
 
   const days = [];
   for (let d = 1; d <= 7; d++) {
     const key = dayKey(addDays(new Date(start), d)), items = [];
-    for (const x of S.tasks) if (!x.daily && x.date === key && !isDone(x)) items.push({ ms: taskMs(x), kind: 'task', title: x.title, task: x, day: true });
+    for (const x of S.tasks) if (!x.daily && taskDay(x) === key && !isDone(x)) items.push({ ms: taskMs(x), kind: 'task', title: x.title, task: x, day: true });
+    for (const x of S.tasks) if (x.daily && x.days?.length && onDay(x, key)) items.push({ ms: x.time ? dailyMs(x.time, +keyDate(key) + 12 * 60 * MIN) : null, kind: 'habit', title: x.title, task: x, day: true, ahead: true });
     // tomorrow's events before wake-up are already in today's list
     for (const e of S.cal.events.filter(shown)) if (dayKey(e.start) === key && (e.allDay || e.start >= end)) items.push({ ms: e.start, kind: 'event', title: e.title, ev: e, allDay: e.allDay, day: true });
     items.sort((a, b) => (a.allDay ? -1 : a.ms ?? Infinity) - (b.allDay ? -1 : b.ms ?? Infinity));
     if (items.length) days.push([dayLabel(key, keyDate(k), LOC), items]);
   }
-  return { nowL, up, days };
+  return { nowL, up: up.filter(i => i.kind !== 'remind' || i === next), days };
 }
 
 let lastAdded = '', showDone = false, showHist = false, showNotes = false, openDays = new Set(), curPlan = { nowL: [], up: [], days: [] };
@@ -649,11 +754,13 @@ function row(i, t) {
   if (kind === 'prep') meta.push(`${S.settings.prep} min before ${i.meal.title.toLowerCase()}`);
   if (kind === 'focus') meta.push(S.pomo.phase === 'focus' ? 'focus ends' : 'break ends');
   if (kind === 'timer') { const l = el('span', { className: 'live' }); l.dataset.end = i.timer.endsAt; meta.push(l, { sleep: 'then the PC sleeps', shutdown: 'then the PC shuts down', lock: 'then the PC locks' }[i.timer.power] || 'timer'); }
-  if (x && x.daily) { const n = streak(S.done, x.id, keyDate(dk())); meta.push(n >= 2 ? `${n}-day streak` : 'every day'); }
+  if (x && x.daily) { const n = streak(S.done, x.id, keyDate(dk()), k => onDay(x, k)), names = daysText(x); meta.push(names || (n >= 2 ? `${n}-day streak` : 'every day')); if (names && n >= 2) meta.push(`${n} in a row`); }
+  if (x?.since && !x.daily) meta.push(`since ${keyDate(x.since).toLocaleDateString(LOC, { weekday: 'short', day: 'numeric', month: 'short' })}`);
+  if (x?.spent >= MIN / 1000) meta.push(`${dur(x.spent)} focus`);
   if (x?.alarm) meta.push('alarm');
 
-  const doable = x || kind === 'remind';
-  const done = x && isDone(x);
+  const doable = (x && !i.ahead) || kind === 'remind';
+  const done = x && !i.ahead && isDone(x);
   const label = x ? i.title : 'Done, start counting again: ' + i.title; // tasks are checkboxes: the name plus checked/unchecked
   const dot = doable
     ? el('button', { className: 'dot', title: x ? (done ? 'Undo' : 'Mark done') : 'Done, start counting again', ariaLabel: label, ...(x && { role: 'checkbox', ariaChecked: String(!!done) }),
@@ -661,7 +768,7 @@ function row(i, t) {
     : el('span', { className: 'dot' });
   const acts = el('span', { className: 'acts' });
   if (x && !x.meal) acts.append(
-    iconBtn('repeat', x.daily ? 'Repeats every day. Click to stop: ' + x.title : 'Repeat every day: ' + x.title, () => { x.daily = !x.daily; x.date = dk(); changed(); }, x.daily),
+    done || i.day ? '' : iconBtn('play', 'Focus on ' + x.title, () => focusOn(x), S.pomo.task === x.id),
     iconBtn('x', 'Remove ' + x.title, () => {
       S.tasks = S.tasks.filter(y => y !== x); log('Removed: ' + x.title);
       undoable('Removed: ' + x.title, () => { if (!S.tasks.includes(x)) S.tasks.push(x); log('Restored: ' + x.title); });
@@ -679,7 +786,7 @@ function row(i, t) {
   return el('li', { style: color ? '--cal:' + color : '', className: `it ${kind}${i.late ? ' late' : ''}${done ? ' done' : ''}${x?.id === lastAdded || i.timer?.id === lastAdded ? ' new' : ''}` },
     el('time', { textContent: i.allDay ? 'All day' : i.ms ? clockOf(i.ms) : '', dateTime: i.ms && !i.allDay ? new Date(i.ms).toISOString() : '', ariaHidden: i.allDay || i.ms ? null : 'true' }),
     dot,
-    el('div', { className: 'body' }, el('b', {}, (x && !x.meal) || i.ev ? document.createTextNode(i.title) : i.title), meta.length ? el('small', {}, ...meta.flatMap((m, j) => j ? [' · ', m] : [m])) : ''),
+    el('div', { className: 'body' }, x && !x.meal ? el('button', { type: 'button', className: 'notelink tname', title: 'Edit', ariaLabel: 'Edit ' + i.title, onclick: () => openAdder(true, x) }, document.createTextNode(nameOf(x))) : el('b', {}, i.ev ? document.createTextNode(i.title) : i.title), meta.length ? el('small', {}, ...meta.flatMap((m, j) => j ? [' · ', m] : [m])) : ''),
     acts);
 }
 
@@ -745,6 +852,7 @@ function render(t) {
   document.title = tr((P.running ? `${Math.ceil(left / 60)} min · ` : '') + 'Lumina' + (TEST ? ' (test)' : '')); // minutes only: screen readers re-read title changes
   const paused = !P.running && P.left < phaseLen(P.phase, s);
   $('head').textContent = tr(P.phase === 'focus' ? (P.running || paused ? 'Focus' : 'Ready to focus') : P.phase === 'long' ? 'Long break' : 'Break')
+    + (P.phase === 'focus' && S.tasks.some(x => x.id === P.task) ? ': ' + S.tasks.find(x => x.id === P.task).title : '')
     + (s.longEvery > 0 && P.phase === 'focus' ? ` · ${P.round}/${s.longEvery}` : '') + (paused ? ' · ' + tr('paused') : '');
   document.body.dataset.phase = P.phase;
   document.body.classList.toggle('running', P.running);
@@ -773,20 +881,20 @@ function render(t) {
     time: tt, phase: P.phase, running: P.running, theme: s.theme,
     next: nx ? `${tr(soon(nx.ms - t))} ${tr(nx.title)}` : tr('All clear'), // short: the widget is narrow
     nextFull: nx ? `${tr(until(nx.ms, t))} · ${tr(nx.title)}` : '',
-    alert: alert && { text: alert.text, icon: alert.icon, acts: alert.acts.map(a => a[0]) },
+    alert: alert && { text: alert.text + (waiting.length ? ` (+${waiting.length})` : ''), icon: alert.icon, acts: alert.acts.map(a => a[0]) },
   });
   if (snap !== lastSnap) { lastSnap = snap; desk.state(JSON.parse(snap)); }
 }
 
 function renderWeek(t) {
   const k = dk(t), st = stat(), live = liveFocus(t);
-  $('wFocus').textContent = dur(st.focus + live);
+  $('wFocus').textContent = tr(dur(st.focus + live));
   $('wSessions').textContent = st.sessions;
   $('wBreaks').textContent = st.breaks;
   const keys = Array.from({ length: 7 }, (_, i) => dayKey(addDays(keyDate(k), i - 6)));
   const sec = key => (S.stats[key]?.focus || 0) + (key === k ? live : 0);
   const max = Math.max(3600, ...keys.map(sec));
-  const sig = JSON.stringify([keys.map(sec).map(x => Math.floor(x / 60)), S.done, todays().length]);
+  const sig = JSON.stringify([keys.map(sec).map(x => Math.floor(x / 60)), S.done, S.meals, S.tasks]);
   if ($('week').dataset.k === sig) return;
   $('week').dataset.k = sig;
   $('wBars').replaceChildren(...keys.map(key => {
@@ -796,13 +904,13 @@ function renderWeek(t) {
       el('span', { className: 'v', textContent: sec(key) >= 60 ? dur(sec(key)) : '' }), el('div', { className: 'track' }, bar),
       el('small', { textContent: keyDate(key).toLocaleDateString(LOC, { weekday: 'narrow' }) }));
   }));
-  const habits = todays().filter(x => x.daily);
+  const habits = [...meals(), ...S.tasks.filter(x => x.daily)];
   $('wHabits').replaceChildren(...habits.map(x => {
-    const n = streak(S.done, x.id, keyDate(k));
-    return el('li', {}, el('span', { className: 'title', textContent: x.title }),
-      el('span', { className: 'week' }, ...keys.map(key => el('i', { className: S.done[key]?.includes(x.id) ? 'on' : '', title: dayLabel(key, keyDate(k), LOC), role: 'img', ariaLabel: `${dayLabel(key, keyDate(k), LOC)}: ${S.done[key]?.includes(x.id) ? 'done' : 'not done'}` }))),
+    const n = streak(S.done, x.id, keyDate(k), d => onDay(x, d));
+    return el('li', {}, el('span', { className: 'title' }, document.createTextNode(nameOf(x))),
+      el('span', { className: 'week' }, ...keys.map(key => { const did = S.done[key]?.includes(x.id), day = dayLabel(key, keyDate(k), LOC); return el('i', { className: did ? 'on' : onDay(x, key) ? '' : 'off', title: day, role: 'img', ariaLabel: `${day}: ${tr(did ? 'done' : onDay(x, key) ? 'not done' : 'not planned')}` }); })),
       el('small', { textContent: n >= 2 ? `${n} days` : '' }));
-  }), habits.length ? '' : el('li', { className: 'muted', textContent: 'Make anything a daily habit with the repeat button.' }));
+  }), habits.length ? '' : el('li', { className: 'muted', textContent: 'Tap a task and switch on Repeat to make it a habit.' }));
 }
 
 function renderRems() {
@@ -861,35 +969,64 @@ $('pickWin').onclick = async () => {
 
 // ---- the + button: name, time or timer length, done ----
 const A = { title: $('aTitle'), when: $('aWhen'), day: $('aDay'), daily: $('aDaily'), alarm: $('aAlarm'), lead: $('aLead'), gcal: $('aGcal') };
-function openAdder(on) {
+// Weekday buttons, Monday first, named in the interface language.
+const DAY_NAMES = Array.from({ length: 7 }, (_, d) => new Date(2027, 0, 3 + d)), dayName = (d, weekday) => DAY_NAMES[d].toLocaleDateString(LOC, { weekday });
+const daysText = x => !x.days?.length || x.days.length === 7 ? '' : [1, 2, 3, 4, 5, 6, 0].filter(d => x.days.includes(d)).map(d => dayName(d, 'short')).join(' ');
+function dayButtons(host, get, set) {
+  const draw = () => host.replaceChildren(...[1, 2, 3, 4, 5, 6, 0].map(d => { const on = get().includes(d), b = document.createElement('button');
+    Object.assign(b, { type: 'button', className: on ? 'on' : '', textContent: dayName(d, 'narrow'), ariaLabel: dayName(d, 'long'), ariaPressed: String(on), onclick: () => { set(on ? get().filter(y => y !== d) : [...get(), d].sort()); draw(); host.children[(d + 6) % 7].focus(); } });
+    return b; }));
+  draw();
+  return draw;
+}
+const ALL = [0, 1, 2, 3, 4, 5, 6];
+let editing = null, repDays = ALL, repTouched = false;
+const drawRep = dayButtons($('aDays'), () => repDays, v => { repDays = v; repTouched = true; updAdder(); });
+function openAdder(on, x = null) {
+  editing = on ? x : null;
   if (!on && !$('adder').hidden && $('adder').contains(document.activeElement)) $('fab').focus();
   $('adder').hidden = !on;
   $('fab').setAttribute('aria-expanded', on);
   $('fab').classList.toggle('open', on);
-  if (on) { $('adder').reset(); A.day.value = A.day.min = dk(); A.day.dataset.touched = ''; A.lead.value = S.settings.taskLead; A.gcal.checked = S.settings.gcal; updAdder(); A.title.focus(); }
+  if (on) { $('adder').reset(); A.day.value = A.day.min = dk(); A.day.dataset.touched = ''; A.lead.value = S.settings.taskLead; A.gcal.checked = S.settings.gcal; repDays = ALL; repTouched = false;
+    if (x) { // edit: the same form, filled in
+      A.title.value = x.title; A.when.value = x.time; A.daily.checked = x.daily; A.alarm.checked = !!x.alarm; A.lead.value = x.lead ?? S.settings.taskLead; A.gcal.checked = false;
+      if (!x.daily) { A.day.value = x.date; A.day.dataset.touched = '1'; }
+      if (x.days?.length) repDays = x.days;
+      repTouched = true;
+    }
+    drawRep(); $('aChips').hidden = !!x; $('aAdd').textContent = tr(x ? 'Save' : 'Add');
+    updAdder(); A.title.focus(); }
 }
 function draft() {
   const t = now(), title = A.title.value.trim(), whenTxt = A.when.value.trim(), w = whenTxt ? parseWhen(whenTxt) : null;
   if (whenTxt && !w) return { err: 'Use a time like 14:30 or a length like 20m' };
-  const p = title ? parseAdd(title, new Date(t)) : null;
+  if (editing && w?.min) return { err: 'Use a time like 14:30' };
+  const p = editing ? title && { title, time: '', days: 0 } : title ? parseAdd(title, new Date(t)) : null; // editing: the name is just a name
   if (w?.min || (!w && p?.timer)) {
     const min = w?.min ?? p.min, label = (w ? title : p.label) || 'Timer', end = t + min * MIN;
     const hint = /^\d{1,2}$/.test(whenTxt) ? ` (for ${whenTxt} o'clock, type ${whenTxt}:00)` : ''; // a bare "9" means minutes
     return { timer: { id: crypto.randomUUID(), endsAt: end, label }, text: `${label}: ${dur(min * 60)} timer, ends ${clockOf(end)}${hint}` };
   }
   if (!p) return { err: whenTxt ? 'Give it a name' : '' };
-  const time = w?.time || p.time, daily = A.daily.checked || p.daily;
+  const time = w?.time || p.time, daily = A.daily.checked || !!p.daily, days = daily && (p.rep && !repTouched ? p.rep : repDays);
+  if (daily && !days.length) return { err: 'Pick at least one day' };
   let date = A.day.dataset.touched && A.day.value ? A.day.value : dayKey(addDays(keyDate(dk()), p.days));
-  if (!A.day.dataset.touched && !daily && time && date === dk() && dailyMs(time) <= t) date = dayKey(addDays(keyDate(dk()), 1)); // already passed: tomorrow
-  const task = { id: crypto.randomUUID(), title: p.title, time, daily, date, alarm: A.alarm.checked && !!time, lead: +A.lead.value };
-  const when = tr(daily ? 'Every day' : dayLabel(date, keyDate(dk()), LOC)) + (time ? (LANG === 'tr' ? ' ' : ' at ') + time : '');
-  const passed = !daily && time && date === dk() && dailyMs(time) + MIN <= t ? ` (${tr('already passed')})` : '';
+  if (!daily && time && date === dk() && !(editing && editing.date === date && editing.time === time)) { // today's 05:30 is the coming night; already passed: tomorrow
+    const ms = dailyMs(time);
+    date = dayKey(!A.day.dataset.touched && ms <= t ? addDays(new Date(ms), 1) : ms);
+  }
+  const task = { id: editing?.id || crypto.randomUUID(), title: p.title, time, daily, ...(daily && days.length < 7 && { days }), date, alarm: A.alarm.checked && !!time, lead: +A.lead.value };
+  const when = ((daily && daysText(task)) || tr(daily ? 'Every day' : dayLabel(date, keyDate(dk()), LOC))) + (time ? (LANG === 'tr' ? ' ' : ' at ') + time : '');
+  const passed = !daily && time && +keyDate(date) + hm(time) * MIN + MIN <= t ? ` (${tr('already passed')})` : '';
   const extra = [task.alarm && tr('with alarm'), time && task.lead && tr(`${task.lead} min heads-up`)].filter(Boolean).map(x => ', ' + x).join('');
   return { task, text: `${when}: ${p.title}${extra}${passed}` };
 }
 function updAdder() {
   const d = draft(), timer = !!d.timer;
-  $('aDayRow').hidden = $('aToggles').hidden = timer;
+  $('aDayRow').hidden = timer || !!d.task?.daily; $('aToggles').hidden = timer; $('aDays').hidden = timer || !d.task?.daily;
+  A.lead.hidden = A.alarm.parentNode.hidden = !(d.task ? d.task.time : /\d[:.]\d/.test(A.when.value)); // only a set time can ring
+  if (d.task?.daily && !repTouched && d.task.days && repDays !== d.task.days) { repDays = d.task.days; drawRep(); }
   if (d.task && !A.day.dataset.touched) A.day.value = d.task.date; // show where it will land (e.g. moved to tomorrow)
   for (const b of document.querySelectorAll('[data-d]')) b.classList.toggle('on', A.day.value === dayKey(addDays(keyDate(dk()), +b.dataset.d)));
   $('aPreview').textContent = tr(d.err || d.text || 'Name it, then add a time (14:30) or a timer length (20m).');
@@ -910,6 +1047,16 @@ $('adder').onsubmit = e => {
   e.preventDefault();
   const d = draft();
   if (d.timer) { S.timers.push(d.timer); lastAdded = d.timer.id; log(`Timer: ${d.timer.label}, ${dur((d.timer.endsAt - now()) / 1000)}`); }
+  else if (d.task && editing) {
+    const x = editing;
+    if (!S.tasks.includes(x)) S.tasks.push(x); // removed on another device while you were editing: your change keeps it
+    const moved = x.time !== d.task.time || x.date !== d.task.date;
+    if (!d.task.daily) delete x.days; else if (!d.task.days) delete x.days;
+    Object.assign(x, d.task);
+    if (moved) { delete x.since; delete S.fired['task:' + x.id]; delete S.fired['lead:' + x.id]; S.snooze = S.snooze.filter(z => z.id !== x.id); dropAlerts('task:' + x.id); } // so it rings at the new time
+    lastAdded = x.id; log('Changed: ' + x.title);
+    if (A.gcal.checked) openLink(gcalLink(x));
+  }
   else if (d.task) {
     S.tasks.push(d.task); lastAdded = d.task.id; log('Added: ' + d.task.title);
     S.settings.gcal = A.gcal.checked; // remembered for next time
@@ -978,7 +1125,6 @@ function show(view) {
 $('openSettings').onclick = () => show($('settings').hidden ? 'settings' : 'home');
 $('closeSettings').onclick = () => show('home');
 $('openWeek').onclick = () => show('week');
-$('closeWeek').onclick = () => show('home');
 for (const b of document.querySelectorAll('[data-back]')) b.onclick = () => show('home');
 $('sleepBtn').onclick = askSleep;
 $('openIntro').onclick = () => show('intro');
@@ -1018,6 +1164,7 @@ $('calFile').onchange = async e => {
 try { $('lang').value = localStorage.getItem('lumina:lang') || 'auto'; } catch {}
 $('lang').onchange = e => { try { localStorage.setItem('lumina:lang', e.target.value); } catch {} backup(); location.reload(); };
 
+const showInputs = () => { for (const i of document.querySelectorAll('[data-s],[data-g]')) if (i !== document.activeElement) { i[i.type === 'checkbox' ? 'checked' : 'value'] = (i.dataset.s ? S.settings : S.guards)[i.dataset.s || i.dataset.g]; i.syncSeg?.(); } };
 for (const inp of document.querySelectorAll('[data-s],[data-g]')) {
   const obj = inp.dataset.s ? S.settings : S.guards, k = inp.dataset.s || inp.dataset.g;
   const prop = inp.type === 'checkbox' ? 'checked' : 'value';
@@ -1034,6 +1181,7 @@ for (const inp of document.querySelectorAll('[data-s],[data-g]')) {
   };
 }
 
+const drawWork = dayButtons($('workDays'), () => S.settings.workDays, v => { S.settings.workDays = v; changed(); });
 // Friendlier controls over the plain ones, once their saved values are in.
 for (const i of $('settings').querySelectorAll('input[type=time]')) timeField(i);
 for (const sel of [document.querySelector('[data-s=theme]'), document.querySelector('[data-s=alert]'), $('lang')]) segSelect(sel);
@@ -1092,6 +1240,7 @@ if (TEST) {
 }
 
 document.body.classList.toggle('is-desk', !!desk);
+document.body.classList.toggle('is-phone', !!nat);
 if (desk) {
   setInterval(async () => { idleSec = await desk.idle(); }, 10000);
   desk.onCmd(c => c === 'toggle' ? toggle() : c === 'brk' ? switchPhase() : c === 'ok' ? clearAlert() : c.startsWith('act:') ? act(+c.slice(4)) : c.startsWith('lock:') ? lockCmd(c.slice(5)) : c.startsWith('pip:') && (S.settings.pipAt = c.slice(4), renderPip(), save()));
@@ -1107,9 +1256,48 @@ if (desk) {
 }
 // Phone / browser: installable and works offline (the desktop app loads files directly and doesn't need it).
 if (!desk && location.protocol.startsWith('http')) navigator.serviceWorker?.register('sw.js').catch(() => {});
+// ---- account: sign in and the same day on every device ----
+if (SYNC && !TEST) {
+  const F = $('signin'), W = { ok: () => `Synced ${clockOf(Date.now())}`, offline: () => 'Offline. Your changes are kept and sent later.', signin: () => 'Please sign in again.', big: () => 'Too much to sync. Remove some old meeting notes.', out: () => '' };
+  const ERR = { wrong: 'Wrong email or password.', exists: 'There is already an account with this email. Sign in instead.', slow: 'Too many tries. Wait a few minutes.' };
+  const say = x => { $('accSay').textContent = tr(x); };
+  const showAcc = () => { F.hidden = sync.on(); $('signedIn').hidden = !sync.on(); $('accEmail').textContent = sync.email(); if (!F.email.value) F.email.value = sync.email(); };
+  const calsKey = () => JSON.stringify(S.cals.map(c => [c.id, c.url, c.name]));
+  let hadCals = calsKey();
+  $('account').hidden = $('introSign').hidden = false;
+  $('introSign').onclick = () => { S.introSeen = true; save(); show('settings'); $('account').open = true; F.email.focus(); };
+  sync = createSync({ url: SYNC, state: () => S, now,
+    status: x => { if (sync) showAcc(); say(W[x]()); },
+    changed: () => {
+      rolled = ''; // something from yesterday may have come in
+      if (S.pomo.running && !nat && S.pomo.endsAt < now() - 10 * MIN) S.pomo = { ...DEFAULT.pomo, left: phaseLen('focus', S.settings), ts: S.pomo.ts }; // left running somewhere long ago
+      for (const a of [alert, ...waiting]) if (a?.key.startsWith('task:')) { const x = todays().find(y => 'task:' + y.id === a.key); if (!x || isDone(x)) dropAlerts(a.key); } // ticked on another device
+      showInputs(); drawWork();
+      changed();
+      if (calsKey() !== hadCals) { hadCals = calsKey(); syncCal(); }
+    } });
+  showAcc();
+  const busy = async fn => { for (const b of $('account').querySelectorAll('button')) b.disabled = true; say('One moment…'); try { await fn(); } catch (e) { say(ERR[e.code] || 'Could not reach the sync server. Try again in a moment.'); } finally { for (const b of $('account').querySelectorAll('button')) b.disabled = false; showAcc(); } };
+  F.onsubmit = e => {
+    e.preventDefault();
+    const up = e.submitter?.value === 'up', email = F.email.value, pw = F.password.value;
+    if (up && pw.length < 10) return say('Use at least 10 characters. A few words are easy to remember.');
+    const enter = replace => busy(async () => {
+      try { await (up ? sync.signUp(email, pw) : sync.signIn(email, pw, replace)); }
+      catch (x) { if (x.code !== 'other') throw x; say(''); return ask(`This device has the day of ${sync.email()}. Replace it with the day of ${email}?`, 'Replace', () => enter(true)); }
+      F.reset(); S.introSeen = true;
+    });
+    enter(false);
+  };
+  $('syncNow').onclick = () => busy(sync.now);
+  $('signOut').onclick = () => ask('Sign out? Your day stays on this device, but stops syncing.', 'Sign out', () => busy(sync.signOut));
+  $('newPw').onsubmit = e => { e.preventDefault(); const pw = e.target.password.value; if (pw.length < 10) return say('Use at least 10 characters. A few words are easy to remember.'); busy(async () => { await sync.password(pw); e.target.reset(); say('Password changed. Your other devices need to sign in again.'); }); };
+  $('delAcc').onsubmit = e => { e.preventDefault(); const pw = e.target.password.value; busy(async () => { await sync.remove(pw); e.target.reset(); say('Account deleted. Your day is still on this device.'); }); };
+}
 renderRems();
 tick();
 if (!S.introSeen) show('intro');
 setInterval(tick, 1000);
 syncCal();
 setInterval(syncCal, 15 * MIN);
+nat?.postMessage(JSON.stringify({ type: 'ready' })); // now it can pass on a tapped notification button

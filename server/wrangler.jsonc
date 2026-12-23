@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "lumina-sync",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": { "bindings": [{ "name": "ACCOUNT", "class_name": "Account" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Account"] }],
+  // sign-up, sign-in: per address on the internet, so nobody can try passwords or make accounts in bulk
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "4201", "simple": { "limit": 20, "period": 60 } }],
+  "observability": { "enabled": true }
+}

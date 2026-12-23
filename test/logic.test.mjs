@@ -271,3 +271,16 @@ test('newer: version compare for the update notice', () => {
   assert.equal(newer('0.8.1', '0.9.1'), false);
   assert.equal(newer('1.0', '0.9.9'), true);
 });
+
+test('parseAdd: weekdays that repeat, in English and Turkish; a plain "monday" stays one day', () => {
+  const now = new Date(2027, 0, 11, 9), rep = s => parseAdd(s, now);
+  for (const [s, title, time, days] of [['Invoices every monday 10:00', 'Invoices', '10:00', [1]], ['Gym every mon and thu at 6pm', 'Gym', '18:00', [1, 4]], ['Gym her salı 18:00', 'Gym', '18:00', [2]], ['Plan hafta içi 9:30', 'Plan', '09:30', [1, 2, 3, 4, 5]], ['Read weekends', 'Read', '', [0, 6]]])
+    assert.deepEqual([rep(s).title, rep(s).time, rep(s).rep, rep(s).daily], [title, time, days, true], s);
+  for (const s of ['Call mom monday 10:00', 'Fix the Monday report 9:30', 'Email every client 10:00']) assert.equal(rep(s).rep, undefined, s);
+});
+test('streak: only the days a habit is meant for count', () => {
+  const mon = k => new Date(k + 'T12:00').getDay() === 1, done = { '2027-01-04': ['x'], '2027-01-11': ['x'] };
+  assert.equal(streak(done, 'x', new Date(2027, 0, 13), mon), 2);
+  assert.equal(streak(done, 'x', new Date(2027, 0, 18), mon), 2); // today's not ticked yet
+  assert.equal(streak(done, 'x', new Date(2027, 0, 13), () => false), 0);
+});

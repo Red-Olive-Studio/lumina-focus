@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#F7F5F0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://lumina-sync.efesafaksengul.workers.dev wss://lumina-sync.efesafaksengul.workers.dev; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Lumina</title>
 <link rel="stylesheet" href="style.css">
 <link rel="icon" href="logo.svg">
@@ -37,8 +37,8 @@
 
 <div id="say" class="sr" role="status" aria-live="polite" aria-atomic="true"></div>
 <div id="sayNow" class="sr" role="alert"></div>
-<div id="toast" class="toast" hidden>
-  <span id="toastIcon" class="aicon" aria-hidden="true"></span><span id="toastText"></span><span id="toastActs"></span>
+<div id="toast" class="toast" role="region" aria-label="Alert" hidden>
+  <span id="toastIcon" class="aicon" aria-hidden="true"></span><span id="toastText"></span><span id="toastMore" class="more" aria-hidden="true"></span><span id="toastActs"></span>
   <button id="toastOk" title="Dismiss" aria-label="Dismiss">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg>
   </button>
@@ -83,7 +83,7 @@
 <dialog id="noteDlg" class="ask notes" aria-labelledby="noteHead">
   <h2 id="noteHead"></h2>
   <p id="noteWhen" class="help"></p>
-  <textarea id="noteText" rows="10" aria-label="Meeting notes" placeholder="Write your notes here. They stay on this device."></textarea>
+  <textarea id="noteText" rows="10" aria-label="Meeting notes" placeholder="Write your notes here."></textarea>
   <div class="arow end"><button type="button" id="noteCopy" class="ghost">Copy</button><button type="button" id="noteDone" class="primary-sm">Close</button></div>
 </dialog>
 
@@ -93,6 +93,8 @@
     <h1>lumina</h1>
     <p class="tag" lang="en">A quiet light beside your work.</p>
     <p class="tag" lang="tr">İşinizin yanında sakin bir ışık.</p>
+    <button id="introGo" class="primary">Start my day</button>
+    <button id="introSign" class="ghost" hidden>I already have an account</button>
   </div>
   <div lang="en">
     <p class="lead">Your work pays well. Is your body getting paid back?</p>
@@ -106,7 +108,7 @@
       <li><b>Meeting notes.</b> Take notes right on the meeting and find them again later.</li>
       <li><b>An evening that winds down.</b> Warm light, a bedtime nudge, and a sleep timer for the late movie.</li>
     </ul>
-    <p class="help">Everything stays on this device. No account, no tracking.</p>
+    <p class="help">Your day stays on this device. If you sign in to sync, it is encrypted first, so only you can read it. No tracking.</p>
   </div>
   <div lang="tr">
     <p class="lead">İşiniz iyi kazandırıyor. Peki bedeniniz karşılığını alıyor mu?</p>
@@ -120,9 +122,8 @@
       <li><b>Toplantı notları.</b> Notu doğrudan toplantının üzerine alın, sonra yeniden bulun.</li>
       <li><b>Yavaşlayan bir akşam.</b> Sıcak ışık, yatma saati hatırlatması ve gece filmi için uyku zamanlayıcısı.</li>
     </ul>
-    <p class="help">Her şey bu cihazda kalır. Hesap yok, takip yok.</p>
+    <p class="help">Gününüz bu cihazda kalır. Eşitlemek için giriş yaparsanız önce şifrelenir, yalnızca siz okuyabilirsiniz. Takip yok.</p>
   </div>
-  <button id="introGo" class="primary">Start my day</button>
 </main>
 
 <button id="fab" class="fab" aria-label="Add a task, alarm or timer" aria-expanded="false" title="Add (N)">
@@ -142,8 +143,9 @@
     </span>
     <input id="aDay" type="date" aria-label="Pick a day">
   </div>
+  <div class="days" id="aDays" role="group" aria-label="Repeat on" hidden></div>
   <div class="arow toggles" id="aToggles">
-    <label class="tog"><input type="checkbox" id="aDaily"> Every day</label>
+    <label class="tog"><input type="checkbox" id="aDaily"> Repeat</label>
     <label class="tog"><input type="checkbox" id="aAlarm"> Alarm sound</label>
     <label class="tog" title="Also add it to Google Calendar"><input type="checkbox" id="aGcal"> Google Calendar</label>
     <select id="aLead" aria-label="Heads-up before tasks" title="Heads-up before tasks">
@@ -172,13 +174,33 @@
   <div id="wBars" class="bars"></div>
   <h2>Habits <small>last 7 days</small></h2>
   <ul id="wHabits" class="habits"></ul>
-  <button id="closeWeek" class="primary">Back</button>
 </main>
 
 <main id="settings" hidden>
   <button type="button" class="back" data-back>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>Back
   </button>
+  <details class="sect" name="sect" id="account" hidden>
+  <summary><span class="sico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.5-5.5 7-5.5s6.2 1.9 7 5.5"/></svg></span><h2>Account and sync <small>the same day on all your devices</small></h2></summary>
+  <form id="signin" class="acc">
+    <p class="hint">Sign in on your PC and phone, and they share one day: tasks, habits, meals, calendars, notes and the focus timer.</p>
+    <input name="email" type="email" autocomplete="username" placeholder="Email" aria-label="Email" required maxlength="200">
+    <input name="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password" required maxlength="200">
+    <div class="row"><button class="primary-sm" value="in">Sign in</button><button class="soft small" value="up">Create account</button></div>
+    <p class="hint">Your day is encrypted before it leaves this device, so nobody else can read it. That also means a forgotten password can't be reset by email: set a new one on a device that is still signed in.</p>
+  </form>
+  <div id="signedIn" class="acc" hidden>
+    <p><b id="accEmail"></b></p>
+    <div class="row"><button type="button" id="syncNow" class="soft small">Sync now</button><button type="button" id="signOut" class="soft small">Sign out</button></div>
+    <form id="newPw" class="row"><input name="password" type="password" autocomplete="new-password" placeholder="New password" aria-label="New password" required maxlength="200"><button class="soft small">Change password</button></form>
+    <details><summary class="link">Delete account</summary>
+      <p class="hint">Removes everything from the sync server. What is on this device stays.</p>
+      <form id="delAcc" class="row"><input name="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password" required maxlength="200"><button class="soft small">Delete account</button></form>
+    </details>
+  </div>
+  <p id="accSay" class="hint" role="status"></p>
+  </details>
+
   <details class="sect" name="sect">
   <summary><span class="sico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></svg></span><h2>Focus <small>timer lengths</small></h2></summary>
   <div class="grid">
@@ -203,6 +225,11 @@
       <option value="15">15 min before</option><option value="30">30 min before</option><option value="60">1 h before</option>
     </select></label>
     <p class="hint">A short alert this long before a task, besides the alert at its time. You can also pick it for each task when you add it.</p>
+    <label class="chk wide"><input type="checkbox" data-s="coach"> Help me start and stop work</label>
+    <label class="workset">Work starts <input type="time" data-s="workAt"></label>
+    <label class="workset">Work ends <input type="time" data-s="workEnd"></label>
+    <div class="days wide workset" id="workDays" role="group" aria-label="Workdays"></div>
+    <p class="hint">On workdays: a push if you haven't started, and a look back at the end with what's done and what's left.</p>
   </div>
   </details>
 
@@ -220,6 +247,11 @@
   <details class="sect" name="sect">
   <summary><span class="sico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5c3 3.6 5.5 6.7 5.5 10a5.5 5.5 0 0 1-11 0c0-3.3 2.5-6.4 5.5-10z"/></svg></span><h2>Reminders <small>water, posture, eyes, a walk</small></h2></summary>
   <p class="hint">Turn on the ones you want and set how often. They pause while you're away from the screen.</p>
+  <div class="grid phone">
+  <label class="wide"><span>While Lumina is closed</span><select data-s="phoneGap">
+    <option value="30">At most every 30 min</option><option value="60">At most every hour</option><option value="120">At most every 2 hours</option><option value="0">Not on this phone</option></select></label>
+  <p class="hint">Reminders that come close together arrive as one quiet notification.</p>
+  </div>
   <ul id="rems" class="list"></ul>
   <form id="addRem" class="add">
     <input name="text" placeholder="New reminder" required aria-label="Reminder text">
@@ -262,13 +294,13 @@
     <p class="help"><b>Link:</b> Google Calendar: Settings → your calendar → <i>Secret address in iCal format</i>. Outlook: Settings → Calendar → Shared calendars → Publish → ICS link.</p>
     <p class="help"><b>Public calendar?</b> No secret needed: paste its public link, or just its address (name@gmail.com or the calendar ID). Many people and brands keep their meeting calendar public.</p>
     <p class="help"><b>No secret address?</b> Some work accounts hide it. Export instead: Google Calendar → Settings → Import &amp; export → Export, then import the .zip here as it is. A file doesn't update itself; import a newer export to refresh it.</p>
-    <p class="help">Read-only; stays on this device.</p>
+    <p class="help">Read-only: Lumina never changes your calendar.</p>
   </div>
   <div lang="tr">
     <p class="help"><b>Bağlantı:</b> Google Takvim: Ayarlar → takviminiz → <i>iCal biçimindeki gizli adres</i>. Outlook: Ayarlar → Takvim → Paylaşılan takvimler → Yayımla → ICS bağlantısı.</p>
     <p class="help"><b>Herkese açık takvim mi?</b> Gizli adres gerekmez: herkese açık bağlantısını ya da sadece adresini (isim@gmail.com veya takvim kimliği) yapıştırın. Birçok kişi ve marka toplantı takvimini herkese açık tutar.</p>
     <p class="help"><b>Gizli adres yok mu?</b> Bazı iş hesapları bunu gizler. Bunun yerine dışa aktarın: Google Takvim → Ayarlar → İçe ve dışa aktar → Dışa aktar, sonra .zip dosyasını olduğu gibi buradan içe aktarın. Dosya kendini güncellemez; yenilemek için yeni bir dışa aktarmayı tekrar içe aktarın.</p>
-    <p class="help">Salt okunur; bu cihazda kalır.</p>
+    <p class="help">Salt okunur: Lumina takviminizi değiştirmez.</p>
   </div>
   </details>
   <p class="help"><span id="calStatus" role="status"></span> <button id="calSync" type="button" class="soft small">Sync now</button></p>

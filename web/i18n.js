@@ -54,6 +54,29 @@ const WORDS = {
   'Done': 'Yapıldı', 'In 10 min': '10 dk sonra', 'Cancel': 'Vazgeç', 'Continue': 'Devam et', 'Start': 'Başlat', 'Stop timer': 'Zamanlayıcıyı durdur',
   'Focus done. Long break.': 'Odak bitti. Uzun mola.', 'Focus done. Short break.': 'Odak bitti. Kısa mola.',
   'Break over. Back to focus.': 'Mola bitti. Odaklan.', 'Start break': 'Molayı başlat', 'Welcome back. Focus paused.': 'Hoş geldin. Odak durdu.',
+  // account and sync
+  'Account and sync': 'Hesap ve eşitleme', 'the same day on all your devices': 'tüm cihazlarınızda aynı gün', 'Email': 'E-posta', 'Password': 'Şifre', 'New password': 'Yeni şifre',
+  'Sign in': 'Giriş yap', 'Create account': 'Hesap oluştur', 'Sign out': 'Çıkış yap', 'Sync now': 'Şimdi eşitle', 'Change password': 'Şifreyi değiştir', 'Delete account': 'Hesabı sil',
+  'Sign in on your PC and phone, and they share one day: tasks, habits, meals, calendars, notes and the focus timer.': 'Bilgisayarınızda ve telefonunuzda giriş yapın, aynı günü paylaşsınlar: görevler, alışkanlıklar, öğünler, takvimler, notlar ve odak zamanlayıcısı.',
+  "Your day is encrypted before it leaves this device, so nobody else can read it. That also means a forgotten password can't be reset by email: set a new one on a device that is still signed in.": 'Gününüz bu cihazdan çıkmadan şifrelenir, başka kimse okuyamaz. Bu yüzden unutulan şifre e-postayla sıfırlanamaz: girişi açık bir cihazdan yenisini belirleyin.',
+  'Removes everything from the sync server. What is on this device stays.': 'Eşitleme sunucusundaki her şeyi siler. Bu cihazdakiler kalır.',
+  'Offline. Your changes are kept and sent later.': 'Çevrimdışı. Değişiklikleriniz saklanıyor, sonra gönderilecek.', 'Please sign in again.': 'Lütfen yeniden giriş yapın.',
+  'Too much to sync. Remove some old meeting notes.': 'Eşitlenecek veri çok büyük. Eski toplantı notlarından bazılarını silin.', 'One moment…': 'Bir saniye…',
+  'Wrong email or password.': 'E-posta ya da şifre yanlış.', 'There is already an account with this email. Sign in instead.': 'Bu e-postayla bir hesap zaten var. Giriş yapın.',
+  'Too many tries. Wait a few minutes.': 'Çok fazla deneme. Birkaç dakika bekleyin.', 'Could not reach the sync server. Try again in a moment.': 'Eşitleme sunucusuna ulaşılamadı. Birazdan yeniden deneyin.',
+  'Use at least 10 characters. A few words are easy to remember.': 'En az 10 karakter kullanın. Birkaç kelime akılda kolay kalır.',
+  'Sign out? Your day stays on this device, but stops syncing.': 'Çıkış yapılsın mı? Gününüz bu cihazda kalır ama eşitleme durur.',
+  'Password changed. Your other devices need to sign in again.': 'Şifre değişti. Diğer cihazlarınızda yeniden giriş yapın.', 'Account deleted. Your day is still on this device.': 'Hesap silindi. Gününüz hâlâ bu cihazda.',
+  'Repeat': 'Tekrarla', 'Replace': 'Değiştir', 'Repeat on': 'Tekrar günleri', 'Save': 'Kaydet', 'Edit': 'Düzenle', 'Pick at least one day': 'En az bir gün seçin', 'Use a time like 14:30': '14:30 gibi bir saat yazın',
+  'Tap a task and switch on Repeat to make it a habit.': "Bir göreve dokunup Tekrarla'yı açın, alışkanlık olsun.",
+  'Help me start and stop work': 'İşe başlamama ve bitirmeme yardım et', 'Work starts': 'İş başlangıcı', 'Work ends': 'İş bitişi', 'Workdays': 'İş günleri',
+  "On workdays: a push if you haven't started, and a look back at the end with what's done and what's left.": 'İş günlerinde: başlamadıysanız küçük bir hatırlatma, gün sonunda da yapılanlar ve kalanlar.',
+  'Ready to start? Pick one thing and begin.': 'Başlamaya hazır mısın? Bir şey seç ve başla.', 'Workday over. Look back, and plan tomorrow.': 'İş günü bitti. Günü gözden geçir, yarını planla.', 'Move to tomorrow': 'Yarına taşı',
+  'Focus paused.': 'Odak duraklatıldı.', 'Focus paused. Open Lumina to go on.': "Odak duraklatıldı. Sürdürmek için Lumina'yı açın.",
+  'Open Lumina so your reminders keep coming.': "Hatırlatmaların sürmesi için Lumina'yı açın.",
+  'While Lumina is closed': 'Lumina kapalıyken', 'At most every 30 min': "En fazla 30 dk'da bir", 'At most every hour': 'En fazla saatte bir',
+  'At most every 2 hours': 'En fazla 2 saatte bir', 'Not on this phone': 'Bu telefonda gösterme',
+  'Reminders that come close together arrive as one quiet notification.': 'Birbirine yakın hatırlatmalar tek, sessiz bir bildirimde gelir.',
   'Warm night light on': 'Gece ışığı açık', 'Turn on Night light': 'Gece ışığını aç', 'Past bedtime. Time to sleep.': 'Yatma saati geçti. Uyku vakti.', 'Sleep timer stopped': 'Uyku zamanlayıcısı durdu',
   'Reminders back on': 'Hatırlatmalar yeniden açık', 'Reminders paused for 1 hour': 'Hatırlatmalar 1 saat duraklatıldı',
   'Away from the PC': 'Bilgisayardan uzakta', 'Away from the screen': 'Ekrandan uzakta', 'Focus lock paused for 5 min': 'Odak kilidi 5 dk duraklatıldı',
@@ -69,7 +92,7 @@ const WORDS = {
   'At the time': 'Tam saatinde', 'No heads-up': 'Ön uyarı yok', 'When it starts': 'Başladığında', '1 h before': '1 sa önce',
   // week
   'focus': 'odak', 'sessions': 'seans', 'breaks': 'mola', 'Focus this week': 'Bu hafta odak', 'Habits': 'Alışkanlıklar', 'last 7 days': 'son 7 gün',
-  'done': 'yapıldı', 'not done': 'yapılmadı', 'Make anything a daily habit with the repeat button.': 'Tekrar düğmesiyle her şeyi günlük alışkanlık yapın.',
+  'done': 'yapıldı', 'not done': 'yapılmadı', 
   // settings
   'minutes': 'dakika', 'min': 'dk', 'Long break every (0 = never)': 'Kaç seansta bir uzun mola (0 = hiç)',
   'Long break every N sessions, 0 for never': 'Kaç seansta bir uzun mola, hiç için 0',
@@ -137,7 +160,7 @@ const WORDS = {
   'A warning 5 minutes and 1 minute before, each with Cancel. Apps with unsaved work still ask to save first.': '5 dakika ve 1 dakika önce Vazgeç düğmeli bir uyarı gelir. Kaydedilmemiş işi olan uygulamalar yine önce kaydetmeyi sorar.',
   // meeting notes
   'Notes': 'Notlar', 'Close': 'Kapat', 'Meeting notes': 'Toplantı notları', 'Hide notes': 'Notları gizle', 'Copy': 'Kopyala', 'Copied': 'Kopyalandı', 'Delete': 'Sil',
-  'Write your notes here. They stay on this device.': 'Notlarınızı buraya yazın. Bu cihazda kalır.',
+  'Write your notes here.': 'Notlarınızı buraya yazın.', 'I already have an account': 'Zaten hesabım var', 'not planned': 'planlı değil', 'Alert': 'Uyarı',
   // focus lock cover and corner widget
   'Back to your focus': 'Odağınıza dönün', 'Switch to an allowed app from the taskbar and this goes away.': 'Görev çubuğundan izin verilen bir uygulamaya geçin, bu ekran kaybolur.',
   'Allow 5 min': '5 dk izin ver', 'Switch between focus and break': 'Odak ile mola arasında geç', 'Start or pause': 'Başlat ya da duraklat',
@@ -150,6 +173,11 @@ const WORDS = {
 };
 
 const PATTERNS = [
+  [/^This device has the day of (.+)\. Replace it with the day of (.+)\?$/, 'Bu cihazda $1 hesabının günü var. $2 hesabının günüyle değiştirilsin mi?'],
+  [/^Ready to start\? First up: (.+)$/, 'Başlamaya hazır mısın? İlk sırada: $1'], [/^Workday over: (.+) focus, (\d+) done, (\d+) left\.$/, 'İş günü bitti: $1 odak, $2 yapıldı, $3 kaldı.'],
+  [/^Moved to tomorrow: (\d+)$/, 'Yarına taşındı: $1'], [/^Changed: (.+)$/, 'Değiştirildi: $1'], [/^Edit (.+)$/, 'Düzenle: $1'], [/^Focus on (.+)$/, 'Odaklan: $1'], [/^Focus: (.+)$/, 'Odak: $1'],
+  [/^since (.+)$/, '$1 gününden beri'], [/^(\d+) in a row$/, 'üst üste $1'], [/^(.+) focus$/, '$1 odak'],
+  [/^Synced (\d\d:\d\d)$/, '$1 eşitlendi'],
   [/^Done: (.+)$/, 'Yapıldı: $1'], [/^Not done: (.+)$/, 'Yapılmadı: $1'], [/^Removed: (.+)$/, 'Kaldırıldı: $1'], [/^Restored: (.+)$/, 'Geri getirildi: $1'],
   [/^Added: (.+)$/, 'Eklendi: $1'], [/^Timer ended: (.+)$/, 'Zamanlayıcı bitti: $1'], [/^Timer cancelled: (.+)$/, 'Zamanlayıcı iptal edildi: $1'],
   [/^Timer: (.+), (\S+)$/, 'Zamanlayıcı: $1, $2'], [/^Turned off: (.+)$/, 'Kapatıldı: $1'], [/^Locked: (.+)$/, 'Kilitlendi: $1'],

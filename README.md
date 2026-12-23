@@ -51,6 +51,10 @@ Arayüz Türkçe ve İngilizce (Ayarlar → Uygulama → Dil; varsayılan olarak
 - **Calendars**: add as many iCal links as you like (Google, Outlook), each with a name such as Work or Family. Time zones, "2nd Tuesday"-style monthly events and moved or cancelled occurrences are handled. Paste Google's or Outlook's page link by mistake and Lumina turns it into the calendar link when it can. Click a calendar's name to rename it, pick its heads-up (none, at the start, or 5 to 30 minutes before) or hide it from the timeline without removing it. Meetings with a Google Meet, Zoom, Teams, Webex or Whereby link get a **Join** button 15 minutes before, and in the heads-up alert. If a link stops working, Lumina says why (reset, private, a web page instead of a calendar, or offline). **No secret address** (some work accounts hide it)? Import Google's export **.zip** (Settings → Import & export → Export) or any **.ics** file instead; importing a newer export refreshes it.
 - **Meeting notes**: a notes button on every meeting (and in its alert). Notes stay 90 days under *Meeting notes* and copy in one click.
 - **Task heads-up and Google Calendar**: pick a heads-up per task (5 min to 1 h, default in Settings → My day), and optionally send the task to Google Calendar: its new-event page opens filled in, you press Save.
+- **Nothing slips away**: an unfinished task stays on today until you do it, move it or remove it. Tap a task to edit it.
+- **Repeats**: every day or on the weekdays you pick. Typing works too: `Invoices every monday 10:00`, `Plan weekdays 9:30`, `Spor her salı 18:00`.
+- **Focus on one task**: the ▶ next to a task starts focus on it and adds up the time you spend.
+- **Start and end of the workday**: a push if you haven't started, and a look back with what's done and what's left (Settings → My day).
 - **Alarms and timers**: type a name and a time ("9:00" or "20m"), pick Today or Tomorrow, done. A task shows "now" when due and "missed" only after 5 minutes without a tick.
 - **Evening**: warm night light (Lumina's tint with warmth and dim sliders, Windows' own Night light, or both), a nudge to sleep, an optional shutdown at a set time, and a **sleep timer** (the moon button, which always asks first): after the time you set in Settings (e.g. 90 min for a movie) the PC sleeps, shuts down or locks. You always get 60 seconds to cancel.
 - **Sounds**: soft bells with a volume slider (Settings → App); every sound peaks at about the same level.
@@ -84,7 +88,19 @@ npm test
 npm run dist        # builds dist/Lumina-Setup-VERSION.exe (one-click installer)
 ```
 
-Space starts or pauses focus. Settings → Theme: like Windows, light or dark. Everything is stored locally on your PC. Fonts: Nunito and Fraunces (SIL Open Font License, see `web/fonts`).
+Space starts or pauses focus. Settings → Theme: like Windows, light or dark. Everything is stored on your device; if you sign in to sync, an encrypted copy that only you can read is kept on the sync server. Fonts: Nunito and Fraunces (SIL Open Font License, see `web/fonts`).
+
+## Sync
+
+`server/` is a Cloudflare Worker with one Durable Object per account. The data is encrypted on the device; the key comes from the password, which is never sent. `web/config.js` holds the server's address (the same address is allowed in `web/index.html`'s Content-Security-Policy); an empty address turns accounts off.
+
+```
+cd server && npm install && npx wrangler deploy
+```
+
+## Tests
+
+`npm test` (rules), `npm run test:sim` (the app in Chrome on a fake clock), `npm run test:sync` (a PC and a phone on a local sync server), `npm run solo` and `npm run personas` (simulated workers), `npm run monkey` (random tapping).
 
 ## Brand
 
