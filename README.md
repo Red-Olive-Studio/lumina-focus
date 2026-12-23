@@ -27,7 +27,7 @@
 - **Köşe widget'ı**: Lumina'yı küçültünce her zaman üstte duran küçük bir hap; zamanlayıcıyı ve sıradakini gösterir. Ayarlar'dan köşesini seçin ya da **görev çubuğuna** sürükleyip bırakın: görev çubuğunun rengini alır, 5 saniye sonra nokta ve süreye küçülür, fare gelince yeniden açılır.
 - **Ekleme**: **+** (veya N), ad ve saat (`14:30`) ya da süre (`20m`) yazın.
 
-Arayüz Türkçe ve İngilizce (Ayarlar → Uygulama → Dil; varsayılan olarak Windows'un dili). Görev eklerken Türkçe de yazabilirsiniz: `yarın 9:00 Dişçi`, `Vitamin her gün`, `20dk çay`. Her şey yalnızca bilgisayarınızda saklanır; güncellemeden sonra takvimleri ve ayarları yeniden eklemeniz gerekmez.
+Arayüz Türkçe ve İngilizce (Ayarlar → Uygulama → Dil; varsayılan olarak Windows'un dili). Görev eklerken Türkçe de yazabilirsiniz: `yarın 9:00 Dişçi`, `Vitamin her gün`, `20dk çay`. Giriş yapmazsanız her şey yalnızca cihazınızda saklanır. Bir hesap açarsanız (Ayarlar → Hesap ve eşitleme) bilgisayarınız ve telefonunuz aynı günü paylaşır; veriler cihazdan çıkmadan şifrelenir. Güncellemeden sonra takvimleri ve ayarları yeniden eklemeniz gerekmez.
 
 ## English
 
