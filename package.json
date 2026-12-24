@@ -10,7 +10,7 @@
     "web": "npx --yes serve web",
     "test": "node --test test/logic.test.mjs test/phone.test.mjs test/merge.test.mjs",
     "test:sim": "node --test test/sim/alerts.test.mjs test/sim/day.test.mjs test/sim/data.test.mjs",
-    "test:sync": "node --test server/test.mjs test/sim/sync.test.mjs test/sim/sync2.test.mjs",
+    "test:sync": "node --test server/test.mjs test/sim/sync.test.mjs test/sim/sync2.test.mjs test/sim/sync3.test.mjs",
     "personas": "node test/sim/personas.mjs",
     "monkey": "node test/sim/monkey.mjs",
     "solo": "node test/sim/solo.mjs",

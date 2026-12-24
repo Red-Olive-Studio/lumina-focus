@@ -60,6 +60,7 @@ Arayüz Türkçe ve İngilizce (Ayarlar → Uygulama → Dil; varsayılan olarak
 - **Sounds**: soft bells with a volume slider (Settings → App); every sound peaks at about the same level.
 - **Corner widget**: minimize Lumina and a small always-on-top pill shows the timer and what's next. Alerts pop up there while you work in other apps. Pick its corner in Settings, or drag it onto the taskbar: it takes the taskbar's own tone with soft edges, folds down to the dot and the timer after 5 seconds, and opens up again when the mouse comes by.
 - **Languages**: English and Turkish (Settings → App → Language; follows Windows by default). Turkish input works too: `yarın 9:00 Dişçi`, `Vitamin her gün`, `20dk çay`.
+- **Your own copy**: Settings → App → *Save a copy of your data* writes one file (without your sign-in); *Restore from a copy* puts it back. Web and desktop.
 - **Updates keep everything**: your data is also mirrored to `%APPDATA%\Lumina\lumina-data.json`, so a new version, a reinstall or cleared app storage never means adding calendars again.
 
 ## Add anything
