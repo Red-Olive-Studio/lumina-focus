@@ -304,3 +304,10 @@ test('parseAdd: the ways people actually write a time, Turkish and English', () 
   for (const [s, min, label] of [['20 dk sonra fırın', 20, 'fırın'], ['1 saat sonra ara', 60, 'ara'], ['in 20 minutes tea', 20, 'tea'], ['tea in 20 min', 20, 'tea'], ['yarım saat sonra çay', 30, 'çay'], ['fırın 20 dk sonra', 20, 'fırın'], ['1 saat 15 dk sonra fırın', 75, 'fırın'], ['1h 30m nap', 90, 'nap']])
     assert.deepEqual(p(s), { timer: true, min, label }, s);
 });
+
+test('parseAdd: ordinary words that only look like a time, a repeat or a timer stay as typed', () => {
+  for (const s of ['Her gün daha iyi kitabını oku', 'Every day carry list', '12.00 TL öde', '10.00 km koşu', 'toplantıdan 20 dk sonra', 'dersten yarım saat sonra ara', 'toplantıdan yarım saat sonra'])
+    assert.deepEqual(parseAdd(s, TUE), { time: '', title: s, daily: false, days: 0 }, s);
+  assert.deepEqual(parseAdd('her gün saat 9 ilaç', TUE), { time: '09:00', title: 'ilaç', daily: true, days: 0 });
+  assert.deepEqual(parseAdd('every day 9am pills', TUE), { time: '09:00', title: 'pills', daily: true, days: 0 });
+});

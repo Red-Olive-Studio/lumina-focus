@@ -92,7 +92,7 @@ function spoken(s) {
     (all, part, h, min, ek, at) => (min !== undefined || ek || edge(at, all.length) ? out(all, part, h, min, at) : all));
   s = s.replace(new RegExp(`${before}(?:(sabah|akşam) )?(\\d{1,2})(?:[:.](\\d\\d))?${EK}`, 'giu'),
     (all, part, h, min, at) => (min !== undefined || part || edge(at, all.length) ? out(all, part, h, min, at) : all));
-  return s.replace(new RegExp(`${before}(\\d\\d)\\.(00|15|30|45)(?![\\p{L}\\d%]|[.,]\\d)`, 'gu'),
+  return s.replace(new RegExp(`${before}(\\d\\d)\\.(00|15|30|45)(?![\\p{L}\\d%]|[.,]\\d| ?(?:tl|lira|usd|eur|km|kg|[$€£₺])(?![\\p{L}]))`, 'giu'),
     (all, h, min, at) => (edge(at, all.length) ? out(all, '', h, min) : all));
 }
 
@@ -100,8 +100,8 @@ function spoken(s) {
 // "9am Vitamins daily", "20m tea" (timer), "Read" (to-do), and in Turkish "yarın 9:00 Dişçi", "Vitamin her gün".
 // `days` = days from today.
 export function parseAdd(text, now = new Date()) {
-  const typed = text.trim().replace(/\s+/g, ' ').replace(/(?<!\p{L})yarım saat sonra(?!\p{L})/iu, '30 dk sonra').replace(/(\d\d|da|de|ta|te)\.$/i, '$1');
-  const read = spoken(typed), p = parseText(read, now);
+  const typed = text.trim().replace(/\s+/g, ' ').replace(/(\d\d|da|de|ta|te)\.$/i, '$1');
+  const read = spoken(typed.replace(/(?<!\p{L})yarım saat sonra(?!\p{L})/iu, '30 dk sonra')), p = parseText(read, now);
   // a rewritten time that didn't end up being used must not show up in your words
   return p && !p.timer && !p.time && read !== typed ? parseText(typed, now) : p;
 }
@@ -109,7 +109,7 @@ function parseText(text, now) {
   let s = text, daily = false, days = null, m, d, time = '';
   let rep = null; // "Invoices every monday 10:00", "Plan weekdays 9:30", "Gym her salı"
   if ((m = s.match(/^(.+?) ((?:every|her) )?(\p{L}+(?: ?(?:,|&| and | ve ) ?\p{L}+)*|hafta (?:içi|sonu))((?: at)? \d{1,2}(?::\d{2})? ?(?:am|pm)?)?$/iu)) && (m[2] || /^(week|work|hafta)/i.test(m[3])) && (rep = weekdays(m[3]))) { daily = true; s = m[1] + (m[4] || ''); }
-  if ((m = s.match(/^(?:every ?day|her ?gün) (.+)$/i))) { daily = true; s = m[1]; }
+  if ((m = s.match(/^(?:every ?day|her ?gün) (?=\d{1,2}(?:[:.]\d\d| ?[ap]m))(.+)$/i))) { daily = true; s = m[1]; }
   if ((m = s.match(/ (?:daily|every ?day|her ?gün)((?: at)? \d{1,2}(?::\d{2})? ?(?:am|pm)?)?$/i))) { daily = true; s = s.slice(0, m.index) + (m[1] || ''); }
   // a timer: "20m tea", "in 20 minutes tea", "20 dk sonra fırın", "tea in 20 min", "fırın 20 dk sonra"
   const U = '(m|mins?|minutes?|h|hrs?|hours?|dk|dakika|sa|saat)(?!\\p{L})', N = '(\\d+(?:\\.\\d+)?) ?';
@@ -117,7 +117,7 @@ function parseText(text, now) {
   // hours and minutes together: "1 saat 15 dk sonra fırın", "1h 30m nap"
   if ((m = s.match(/^(?:in )?(\d+) ?(?:h|hrs?|hours?|sa|saat) (\d+) ?(?:m|mins?|minutes?|dk|dakika)(?!\p{L}) ?(.*)$/iu))) return { timer: true, min: m[1] * 60 + +m[2], label: m[3].replace(/^(?:sonra|later)(?!\p{L}) ?/iu, '') };
   if ((m = s.match(new RegExp(`^(?:in )?${N}${U} ?(.*)$`, 'iu')))) return timer(m[1], m[2], m[3].replace(/^(?:sonra|later)(?!\p{L}) ?/iu, ''));
-  if ((m = s.match(new RegExp(`^(.+?) in ${N}${U}$`, 'iu'))) || (m = s.match(new RegExp(`^(.+?) ${N}${U} sonra$`, 'iu')))) return timer(m[2], m[3], m[1]);
+  if ((m = s.match(new RegExp(`^(.+?) in ${N}${U}$`, 'iu'))) || ((m = s.match(new RegExp(`^(.+?) ${N}${U} sonra$`, 'iu'))) && !/[dt][ae]n$/i.test(m[1]))) return timer(m[2], m[3], m[1]);
   if ((m = s.match(/^(?:on )?(\p{L}+) (.+)$/iu)) && (d = dayOff(m[1], now)) !== null) { days = d; s = m[2]; }
   const T = '(\\d{1,2})(?::(\\d{2}))? ?(am|pm)?';
   let t;
