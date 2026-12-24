@@ -459,7 +459,7 @@ const switchPhase = () => { go(now(), true); tapped(S.pomo); save(); tick(); };
 
 // ---- phone app (Expo): the page runs in a WebView; the app fetches calendars and schedules notifications that fire while it's closed ----
 const nat = window.ReactNativeWebView, natCalls = new Map();
-window.onNative = m => { if (m.type === 'act') return phoneAct(m); const c = natCalls.get(m.id); natCalls.delete(m.id); c?.[m.ok ? 0 : 1](m.value); };
+window.onNative = m => { if (m.type === 'act') return phoneAct(m); if (m.type === 'perm') return void ($('permNote').hidden = !!m.ok); const c = natCalls.get(m.id); natCalls.delete(m.id); c?.[m.ok ? 0 : 1](m.value); };
 const natCall = (type, x = {}) => new Promise((ok, no) => {
   const id = String(Math.random()).slice(2);
   natCalls.set(id, [ok, no]);
@@ -467,6 +467,7 @@ const natCall = (type, x = {}) => new Promise((ok, no) => {
   setTimeout(() => natCalls.has(id) && (natCalls.delete(id), no(new Error('timeout'))), 30000);
 });
 const fetchIcs = desk ? desk.ics : nat ? url => natCall('ics', { url }) : null; // a plain browser can't read other sites (CORS)
+$('permFix').onclick = () => nat?.postMessage(JSON.stringify({ type: 'settings' }));
 // The next alerts (up to 60, iOS keeps 64) for the phone to deliver even if Lumina is closed.
 let lastSched = '';
 function schedulePhone(t) {

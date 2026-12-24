@@ -477,3 +477,8 @@ input[type=range] { accent-color: var(--accent); }
 /* Settings -> App -> Larger text: what you read gets a step larger. The top bar stays, or its buttons leave a small window. */
 :root[data-big] :is(main, .toast, .adder, dialog) { zoom: 1.08; }
 @media (min-width: 360px) { :root[data-big] :is(main, .toast, .adder, dialog) { zoom: 1.15; } }
+
+/* phone: notifications are off */
+.permnote { margin: 0 0 10px; padding: 10px 14px; border: 1px solid var(--late); border-radius: 14px; font-size: 13px; line-height: 1.4; }
+.permnote[hidden] { display: none; }
+.permnote button { display: block; min-height: 44px; margin-top: 8px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--late); background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }

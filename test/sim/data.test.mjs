@@ -153,3 +153,17 @@ test('typing a time the Turkish way sets it, and one we cannot read is said out 
   assert.doesNotMatch(await preview('süt al'), /Saat ayarlanmadı/);
   assert.deepEqual(s.errors, []); await s.close();
 });
+
+test('phone: with notifications off, Lumina says so and offers the settings; turned on again, the note goes', async () => {
+  const s = await open(sim, { at: +new Date('2026-12-24T10:00:00+03:00'), state: { settings: { coach: false } } }), p = s.page;
+  const note = p.locator('#permNote');
+  assert.equal(await note.isVisible(), false); // an older phone app never says anything: no note
+  await p.evaluate(() => window.onNative({ type: 'perm', ok: false }));
+  assert.equal(await note.isVisible(), true);
+  await p.evaluate(() => { window.sent = []; const post = window.ReactNativeWebView.postMessage; window.ReactNativeWebView.postMessage = m => { window.sent.push(JSON.parse(m).type); post(m); }; });
+  await p.click('#permFix');
+  assert.deepEqual(await p.evaluate(() => window.sent), ['settings']);
+  await p.evaluate(() => window.onNative({ type: 'perm', ok: true }));
+  assert.equal(await note.isVisible(), false);
+  assert.deepEqual(s.errors, []); await s.close();
+});

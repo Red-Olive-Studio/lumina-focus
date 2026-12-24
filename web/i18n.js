@@ -84,7 +84,7 @@ const WORDS = {
   'the PC sleeps': 'bilgisayar uyur', 'the PC shuts down': 'bilgisayar kapanır', 'the PC locks': 'bilgisayar kilitlenir', 'you get a reminder': 'bir hatırlatma alırsınız',
   // adder
   'Add a task, alarm or timer': 'Görev, alarm ya da zamanlayıcı ekle', 'Add (N)': 'Ekle (N)', 'Add something': 'Bir şey ekle',
-  'What? e.g. Call mom': 'Ne? ör. Annemi ara', 'What': 'Ne', '14:30 or 20m': '14:30 ya da 20dk', 'No time set: use the time box.': 'Saat ayarlanmadı: saat kutusunu kullanın.', 'Time (14:30) or timer length (20m)': 'Saat (14:30) ya da süre (20dk)',
+  'What? e.g. Call mom': 'Ne? ör. Annemi ara', 'What': 'Ne', '14:30 or 20m': '14:30 ya da 20dk', 'Phone notifications are off: nothing will ring while Lumina is closed.': 'Telefon bildirimleri kapalı: Lumina kapalıyken hiçbir şey çalmaz.', 'Open settings': 'Ayarları aç', 'No time set: use the time box.': 'Saat ayarlanmadı: saat kutusunu kullanın.', 'Time (14:30) or timer length (20m)': 'Saat (14:30) ya da süre (20dk)',
   'Quick timers': 'Hızlı zamanlayıcılar', 'Day': 'Gün', 'Pick a day': 'Gün seçin', 'Every day': 'Her gün', 'Alarm sound': 'Alarm sesi', 'Add': 'Ekle',
   'Use a time like 14:30 or a length like 20m': '14:30 gibi bir saat ya da 20dk gibi bir süre yazın', 'Give it a name': 'Bir ad verin',
   'Name it, then add a time (14:30) or a timer length (20m).': 'Bir ad verin, sonra saat (14:30) ya da süre (20dk) ekleyin.',
