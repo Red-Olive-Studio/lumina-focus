@@ -1,0 +1,108 @@
+<!doctype html>
+<!-- DEMO: a draft introduction page. It sits outside web/, so nothing here is published.
+     To publish it, the owner moves about.html and img/ into web/ and fixes the two "../web/" paths. -->
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumina: işiniz ve molalarınız tek sakin çizelgede</title>
+<meta name="description" content="Bilgisayar başında çalışanlar için küçük yan uygulama: görevler, takvim, odak zamanlayıcısı ve mola hatırlatmaları tek zaman çizelgesinde. Hesap açmak zorunlu değil.">
+<style>
+@font-face { font-family: Nunito; font-weight: 400; src: url(../web/fonts/nunito-400.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Nunito; font-weight: 700; src: url(../web/fonts/nunito-700.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Fraunces; font-weight: 600; src: url(../web/fonts/fraunces-600.woff2) format("woff2"); font-display: swap; }
+:root { --paper: #F7F5F0; --ink: #1F1D1A; --muted: #6B665E; --glow: #E0912A; --card: #FFFFFF; --line: #E6E1D8; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --paper: #151412; --ink: #F3EFE8; --muted: #B3ADA3; --glow: #F0A53A; --card: #1E1C19; --line: #35322D; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.6 Nunito, system-ui, sans-serif; }
+.wrap { max-width: 920px; margin: 0 auto; padding: 20px; }
+header { display: flex; justify-content: space-between; align-items: center; }
+.mark { font: 600 26px Fraunces, serif; }
+.lang { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 22px; background: none; color: inherit; font: inherit; cursor: pointer; }
+h1 { font: 600 clamp(30px, 6vw, 46px)/1.15 Fraunces, serif; margin: 32px 0 12px; }
+h2 { font: 600 24px/1.3 Fraunces, serif; margin: 40px 0 8px; }
+h3 { font-size: 17px; margin: 0 0 4px; }
+.hero { display: grid; grid-template-columns: 1fr 300px; gap: 32px; align-items: start; }
+.hero img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 20px; }
+@media (max-width: 700px) { .hero { grid-template-columns: 1fr; } .hero img { max-width: 320px; margin: 0 auto; display: block; } }
+.cta { display: inline-block; min-height: 48px; padding: 11px 24px; margin: 8px 8px 0 0; border-radius: 24px; font-weight: 700; text-decoration: none; border: 1px solid var(--glow); color: var(--ink); }
+.cta.main { background: var(--glow); color: #1F1D1A; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+.card p, .note { margin: 0; color: var(--muted); }
+code { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
+details { border-top: 1px solid var(--line); padding: 10px 0; }
+summary { cursor: pointer; font-weight: 700; min-height: 32px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><span class="mark">lumina</span><button class="lang" type="button" id="lang">English</button></header>
+
+<main data-lang="tr">
+  <div class="hero">
+    <div>
+      <h1>İşiniz ve molalarınız tek sakin çizelgede.</h1>
+      <p>Lumina, gün boyu bilgisayar başında çalışanlar için küçük bir yan uygulama. Şimdi ne var, sırada ne var: görevler, toplantılar, odak zamanlayıcısı, su ve duruş hatırlatmaları aynı yerde.</p>
+      <p><a class="cta main" href="https://github.com/Red-Olive-Studio/lumina-focus/releases/latest/download/Lumina-Setup.exe">Windows için indir</a><a class="cta" href="https://red-olive-studio.github.io/lumina-focus/">Tarayıcıda aç</a></p>
+      <p class="note">Hesap açmak zorunlu değil.</p>
+    </div>
+    <img src="img/day-tr.png" width="390" height="844" alt="Lumina'da örnek bir gün: saat sırasıyla görevler, öğünler, duruş hatırlatması ve yatma saati">
+  </div>
+
+  <h2>Yazdığınız gibi ekleyin</h2>
+  <p><code>yarın saat 9 dişçi</code> · <code>Toplantı 15.00</code> · <code>Vitamin her gün 9da</code> · <code>20 dk sonra fırın</code></p>
+
+  <h2>Neler yapar</h2>
+  <div class="cards">
+    <div class="card"><h3>Toplantıda susar</h3><p>Su, duruş ve yürüyüş hatırlatmaları takviminizdeki toplantı bitene kadar bekler.</p></div>
+    <div class="card"><h3>İş kaybolmaz</h3><p>Bitmeyen görev, siz yapana, taşıyana ya da silene kadar bugünde kalır.</p></div>
+    <div class="card"><h3>Takviminiz yanında</h3><p>Google ya da Outlook iCal bağlantısı ekleyin; toplantıdan önce Katıl düğmesi çıkar.</p></div>
+    <div class="card"><h3>Verileriniz sizde</h3><p>Giriş yapmazsanız her şey cihazınızda kalır. Eşitlemeyi açarsanız veriler cihazdan çıkmadan şifrelenir.</p></div>
+  </div>
+
+  <h2>Sorular</h2>
+  <details><summary>Windows "bilgisayarınızı korudu" diyor</summary><p>Uygulama henüz imzalı değil. <b>Ek bilgi → Yine de çalıştır</b> ile açılır.</p></details>
+  <details><summary>Telefonda çalışıyor mu?</summary><p>Tarayıcıdan açıp ana ekrana ekleyebilirsiniz; hatırlatmalar yalnız açıkken çalar. Lumina kapalıyken bildirim için Expo Go ile açılan telefon sürümü gerekir.</p></details>
+  <details><summary>Masaüstüne özel olanlar neler?</summary><p>Odak kilidi, uyku zamanlayıcısı, gece ışığı ve köşe göstergesi yalnız Windows uygulamasında.</p></details>
+  <details><summary>Mac sürümü var mı?</summary><p>Şu an yok. Tarayıcı sürümünü kullanabilirsiniz.</p></details>
+</main>
+
+<main data-lang="en" lang="en" hidden>
+  <div class="hero">
+    <div>
+      <h1>Your work and your breaks on one quiet timeline.</h1>
+      <p>Lumina is a small side app for people who spend the day at a computer. What's now and what's next: tasks, meetings, a focus timer, water and posture reminders, all in one place.</p>
+      <p><a class="cta main" href="https://github.com/Red-Olive-Studio/lumina-focus/releases/latest/download/Lumina-Setup.exe">Download for Windows</a><a class="cta" href="https://red-olive-studio.github.io/lumina-focus/">Open in the browser</a></p>
+      <p class="note">No account needed.</p>
+    </div>
+    <img src="img/day-en.png" width="390" height="844" alt="A sample day in Lumina: tasks, meals, a posture reminder and bedtime in time order">
+  </div>
+
+  <h2>Type it the way you say it</h2>
+  <p><code>tomorrow 9am Dentist</code> · <code>Gym fri 6pm</code> · <code>Vitamins daily 9am</code> · <code>in 20 minutes tea</code></p>
+
+  <h2>What it does</h2>
+  <div class="cards">
+    <div class="card"><h3>Quiet in meetings</h3><p>Water, posture and walk reminders wait until the meeting on your calendar is over.</p></div>
+    <div class="card"><h3>Nothing slips away</h3><p>An unfinished task stays on today until you do it, move it or remove it.</p></div>
+    <div class="card"><h3>Your calendar beside it</h3><p>Add a Google or Outlook iCal link; a Join button appears before the meeting.</p></div>
+    <div class="card"><h3>Your data stays yours</h3><p>Without signing in, everything stays on your device. With sync on, it is encrypted before it leaves.</p></div>
+  </div>
+
+  <h2>Questions</h2>
+  <details><summary>Windows says it "protected your PC"</summary><p>The app isn't signed yet. Choose <b>More info → Run anyway</b>.</p></details>
+  <details><summary>Does it work on a phone?</summary><p>You can open it in the browser and add it to the home screen; reminders ring only while it's open. Notifications while Lumina is closed need the phone version that opens in Expo Go.</p></details>
+  <details><summary>What is desktop only?</summary><p>The focus lock, sleep timer, night light and corner widget are in the Windows app only.</p></details>
+  <details><summary>Is there a Mac app?</summary><p>Not yet. You can use the browser version.</p></details>
+</main>
+</div>
+<script>
+const b = document.getElementById('lang');
+const show = l => { for (const m of document.querySelectorAll('main')) m.hidden = m.dataset.lang !== l; document.documentElement.lang = l; b.textContent = l === 'tr' ? 'English' : 'Türkçe'; };
+b.onclick = () => show(document.documentElement.lang === 'tr' ? 'en' : 'tr');
+if (!navigator.language.startsWith('tr')) show('en');
+</script>
+</body>
+</html>
