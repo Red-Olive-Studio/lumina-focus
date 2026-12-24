@@ -157,7 +157,7 @@ addEventListener('storage', e => {
     const old = new Map(S[k].map(x => [x.id, x]));
     next[k] = (next[k] || []).map(v => { const x = old.get(v.id); if (!x) return v; for (const p in x) if (!(p in v)) delete x[p]; return Object.assign(x, v); });
   }
-  if (!next.cal?.at && S.cal.at) next.cal = S.cal;
+  if (!next.cal?.at && S.cal.at && next.cals.length) next.cal = S.cal; // saved without the cache: keep ours
   Object.assign(S, next);
   renderRems(); planKey = ''; tick();
 });
@@ -1186,6 +1186,7 @@ function show(view) {
   scrollTo(0, 0);
   if (view !== 'home') { const h = $(view).querySelector('h1, h2'); h?.setAttribute('tabindex', '-1'); h?.focus(); }
 }
+if (history.state?.view) history.replaceState(null, ''); // reloaded while a page was open: we start at home
 addEventListener('popstate', () => { if (!history.state?.view && $('home').hidden && $('intro').hidden) show('home'); });
 $('openSettings').onclick = () => show($('settings').hidden ? 'settings' : 'home');
 $('closeSettings').onclick = () => show('home');
