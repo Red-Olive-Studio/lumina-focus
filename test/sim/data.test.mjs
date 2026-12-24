@@ -167,3 +167,17 @@ test('phone: with notifications off, Lumina says so and offers the settings; tur
   assert.equal(await note.isVisible(), false);
   assert.deepEqual(s.errors, []); await s.close();
 });
+
+test('two tabs: the end of a focus or a break is said in both, and counted once', async () => {
+  for (const [phase, autoNext, said] of [['focus', true, 'Focus done'], ['focus', false, 'Focus done'], ['short', true, 'Break over']]) {
+    const s = await open(sim, { device: 'browser', at, state: { settings: { coach: false, autoNext }, guards: { screen: false }, lastBreak: at, pomo: { phase, round: 1, left: 0, endsAt: at + 60000, running: true, from: at - 4 * 60000, away: false } } });
+    const b = await s.ctx.newPage(); await b.goto(sim.url); await b.clock.runFor(1000);
+    const watch = p => p.evaluate(() => { window.shown = []; const box = document.getElementById('toast'); new MutationObserver(() => { if (!box.hidden) window.shown.push(document.getElementById('toastText').textContent); }).observe(box, { attributes: true, subtree: true, childList: true }); });
+    await watch(s.page); await watch(b); await s.run(3 * 60000);
+    await new Promise(r => setTimeout(r, 300));
+    for (const [tab, p] of [["first tab", s.page], ["second tab", b]]) assert.match((await p.evaluate(() => window.shown)).join("|"), new RegExp(said), `${phase} autoNext=${autoNext}: ${tab}`);
+    const d = await saved(s.page);
+    assert.equal(d.log.filter(x => x.kind).length, 1, 'one stretch in the history');
+    await s.close();
+  }
+});

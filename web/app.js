@@ -157,11 +157,14 @@ addEventListener('storage', e => {
     const old = new Map(S[k].map(x => [x.id, x]));
     next[k] = (next[k] || []).map(v => { const x = old.get(v.id); if (!x) return v; for (const p in x) if (!(p in v)) delete x[p]; return Object.assign(x, v); });
   }
+  // The focus or break this tab was timing ran out and the other tab moved on first (at or after that end, so not a skip).
+  const P = S.pomo, rang = P.running && next.pomo?.phase !== P.phase && next.pomo?.endsAt >= P.endsAt + phaseLen(next.pomo?.phase, S.settings) * 1000 && P.phase;
   // Ringing is each tab's own business: the one you're looking at must not stay quiet because a hidden one got there first.
   next.fired = S.fired;
   next.timers.push(...S.timers.filter(x => x.endsAt <= now() + 3000 && !next.timers.some(y => y.id === x.id))); // it just rang there: let it ring here too
   if (!next.cal?.at && S.cal.at && next.cals.length) next.cal = S.cal; // saved without the cache: keep ours
   Object.assign(S, next);
+  if (rang) phaseOver(rang === 'focus'); // say it here too; the other tab already counted it
   renderRems(); planKey = ''; tick();
 });
 let sync = null; // set at the end, when signed-in devices are possible at all
@@ -587,6 +590,11 @@ function lockCmd(c) {
   if (c === 'pause' && S.pomo.running) toggle();
   changed();
 }
+// What's said when a focus or a break ran out. S.pomo is already the next one.
+function phaseOver(wasFocus) {
+  notify(wasFocus ? (S.pomo.phase === 'long' ? 'Focus done. Long break.' : 'Focus done. Short break.') : 'Break over. Back to focus.',
+    wasFocus ? 'done' : 'alarm', S.settings.autoNext ? [] : [[wasFocus ? 'Start break' : 'Start focus', toggle]], false, '', 'focus');
+}
 function tick() {
   const t = now(), s = S.settings, g = S.guards, P = S.pomo, k = dk(t);
   // The phone app was closed or in a pocket: its notifications already told you, so catch up without ringing again.
@@ -603,8 +611,7 @@ function tick() {
     const wasFocus = P.phase === 'focus', end = P.endsAt;
     go(t - end < 5000 ? end : t, s.autoNext); // from the exact end, so every device has the same next phase
     P.ts = end;
-    notify(wasFocus ? (P.phase === 'long' ? 'Focus done. Long break.' : 'Focus done. Short break.') : 'Break over. Back to focus.',
-      wasFocus ? 'done' : 'alarm', s.autoNext ? [] : [[wasFocus ? 'Start break' : 'Start focus', toggle]], false, '', 'focus');
+    phaseOver(wasFocus);
   }
   const due = S.snooze.filter(z => t >= z.at);
   S.snooze = S.snooze.filter(z => t < z.at);
