@@ -82,15 +82,16 @@ function spoken(s) {
   const edge = (at, len) => !s.slice(0, at).replace(/^(?:(?:bugün|yarın|yarin|her ?gün|(?:her )?(?:pazartesi|salı|çarşamba|perşembe|cumartesi|cuma|pazar)) )+/i, '').trim() || at + len === s.length;
   const out = (all, part, h, min, at) => {
     h = +h;
-    if (part && /^akşam$/i.test(part) && h === 12) return all; // noon or midnight?
-    if (part && /^akşam$/i.test(part) && h < 12) h += 12;
+    const pm = !!part && /^(akşam|öğleden sonra)$/i.test(part);
+    if (pm && h === 12) return all; // noon or midnight?
+    if (pm && h < 12) h += 12;
     else if (!part && min === undefined && h < 7) return all; // "saat 3" could be either; don't guess
     return (h < 24 && +(min || 0) < 60 && clock(h, min ?? '0')) || all;
   };
   const before = "(?<![\\p{L}\\d.,:])";
-  s = s.replace(new RegExp(`${before}(?<!(?:\\d|yarım|bir) )(?:(sabah|akşam) )?saat (\\d{1,2})(?:[:.](\\d\\d))?(${EK})?(?![\\p{L}\\d]|[.,:]\\d)`, 'giu'),
+  s = s.replace(new RegExp(`${before}(?<!(?:\\d|yarım|bir) )(?:(sabah|akşam|öğleden sonra) )?saat (\\d{1,2})(?:[:.](\\d\\d))?(${EK})?(?![\\p{L}\\d]|[.,:]\\d)`, 'giu'),
     (all, part, h, min, ek, at) => (min !== undefined || ek || edge(at, all.length) ? out(all, part, h, min, at) : all));
-  s = s.replace(new RegExp(`${before}(?:(sabah|akşam) )?(\\d{1,2})(?:[:.](\\d\\d))?${EK}`, 'giu'),
+  s = s.replace(new RegExp(`${before}(?:(sabah|akşam|öğleden sonra) )?(\\d{1,2})(?:[:.](\\d\\d))?${EK}`, 'giu'),
     (all, part, h, min, at) => (min !== undefined || part || edge(at, all.length) ? out(all, part, h, min, at) : all));
   return s.replace(new RegExp(`${before}(\\d\\d)\\.(00|15|30|45)(?![\\p{L}\\d%]|[.,]\\d| ?(?:tl|lira|usd|eur|km|kg|[$€£₺])(?![\\p{L}]))`, 'giu'),
     (all, h, min, at) => (edge(at, all.length) ? out(all, '', h, min) : all));
@@ -122,7 +123,7 @@ function parseText(text, now) {
   if ((m = s.match(/^(?:in )?(\d+) ?(?:h|hrs?|hours?|sa|saat) (\d+) ?(?:m|mins?|minutes?|dk|dakika)(?!\p{L}) ?(.*)$/iu))) return { timer: true, min: m[1] * 60 + +m[2], label: m[3].replace(/^(?:sonra|later)(?!\p{L}) ?/iu, '') };
   if ((m = s.match(new RegExp(`^(?:in )?${N}${U} ?(.*)$`, 'iu')))) return timer(m[1], m[2], m[3].replace(/^(?:sonra|later)(?!\p{L}) ?/iu, ''));
   if ((m = s.match(new RegExp(`^(.+?) in ${N}${U}$`, 'iu'))) || ((m = s.match(new RegExp(`^(.+?) ${N}${U} sonra$`, 'iu'))) && !/[dt][ae]n$/i.test(m[1]))) return timer(m[2], m[3], m[1]);
-  if ((m = s.match(/^(?:on )?(\p{L}+) (.+)$/iu)) && (d = dayOff(m[1], now)) !== null) { days = d; s = m[2].replace(/^at (?=\d)/i, ''); }
+  if ((m = s.match(/^(?:on )?(\p{L}+) (.+)$/iu)) && (d = dayOff(m[1], now)) !== null) { days = d; s = m[2].replace(/^at (?=\d{1,2}(?::\d\d| ?[ap]m))/i, ''); }
   const T = '(\\d{1,2})(?::(\\d{2}))? ?(am|pm)?';
   let t;
   if ((m = s.match(new RegExp(`^${T} (.+)$`, 'i'))) && (m[2] || m[3]) && (t = clock(m[1], m[2], m[3]))) [time, s] = [t, m[4]];

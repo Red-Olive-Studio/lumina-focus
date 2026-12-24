@@ -296,6 +296,7 @@ test('parseAdd: the ways people actually write a time, Turkish and English', () 
     ['Toplantı 15.00', task('Toplantı', '15:00')], ["15:00'te toplantı", task('toplantı', '15:00')], ["Toplantı saat 15.30'da", task('Toplantı', '15:30')],
     ['yarın 09.30 sunum', task('sunum', '09:30', 1)], ['Vitamin her gün 9da', task('Vitamin', '09:00', 0, true)], ['Vitamins daily 9am', task('Vitamins', '09:00', 0, true)],
     ['Yarın saat 14:00’te doktor', task('doktor', '14:00', 1)], ['her gün 9da vitamin', task('vitamin', '09:00', 0, true)], ['Toplantı 15.00.', task('Toplantı', '15:00')],
+    ["öğleden sonra 3'te toplantı", task('toplantı', '15:00')], ['yarın öğleden sonra saat 2 spor', task('spor', '14:00', 1)],
     ['akşam saat 8 annemi ara', task('annemi ara', '20:00')], ["akşam 8'de annemi ara", task('annemi ara', '20:00')],
   ]) assert.deepEqual(p(s), want, s);
   // left exactly as typed: not a time, or a guess we won't make
@@ -318,6 +319,7 @@ test('parseAdd: a day and a time together, the everyday ways', () => {
     ['pazartesi günü saat 9 dişçi', task('dişçi', '09:00', 4)], ['cuma saat 14 toplantı', task('toplantı', '14:00', 1)], ['saat 14:00 cuma toplantı', task('toplantı', '14:00', 1)],
     ['tomorrow at 9am dentist', task('dentist', '09:00', 1)], ['on friday at 3pm review', task('review', '15:00', 1)]]) assert.deepEqual(p(s), want, s);
   for (const s of ['her pazartesi saat 10 rapor', 'every monday at 10am rapor']) assert.deepEqual([p(s).title, p(s).time, p(s).rep], ['rapor', '10:00', [1]], s);
+  assert.equal(p('friday at 5 star hotel').title, 'at 5 star hotel');
   assert.equal(p('Kurban bayramının ilk günü').title, 'Kurban bayramının ilk günü');
   assert.equal(p('Semt pazar günü broşürü bas').title, 'Semt pazar günü broşürü bas');
 });
