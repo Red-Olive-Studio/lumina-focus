@@ -193,6 +193,8 @@ test('phone app: no history entries; it hears when the back button has somewhere
   await back(); assert.equal(await p.isVisible('#settings'), false); assert.equal(await p.isVisible('#home'), true);
   await p.click('#fab'); await back(); assert.equal(await p.isVisible('#adder'), false);
   assert.deepEqual(await p.evaluate(() => window.sent), [true, false, true, false]);
+  await p.evaluate(() => document.getElementById('noteDlg').showModal()); await back(); // meeting notes: back closes them
+  assert.equal(await p.isVisible('#noteDlg'), false);
   assert.equal(await p.evaluate(() => history.length), length);
   assert.deepEqual(s.errors, []); await s.close();
 });

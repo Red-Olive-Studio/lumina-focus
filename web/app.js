@@ -462,7 +462,7 @@ const switchPhase = () => { go(now(), true); tapped(S.pomo); save(); tick(); };
 
 // ---- phone app (Expo): the page runs in a WebView; the app fetches calendars and schedules notifications that fire while it's closed ----
 const nat = window.ReactNativeWebView, natCalls = new Map();
-window.onNative = m => { if (m.type === 'act') return phoneAct(m); if (m.type === 'back') return $('adder').hidden ? show('home') : openAdder(false); if (m.type === 'perm') return void ($('permNote').hidden = !!m.ok); const c = natCalls.get(m.id); natCalls.delete(m.id); c?.[m.ok ? 0 : 1](m.value); };
+window.onNative = m => { if (m.type === 'act') return phoneAct(m); if (m.type === 'back') { const d = document.querySelector('dialog[open]'); return d ? d.close() : $('adder').hidden ? show('home') : openAdder(false); } if (m.type === 'perm') return void ($('permNote').hidden = !!m.ok); const c = natCalls.get(m.id); natCalls.delete(m.id); c?.[m.ok ? 0 : 1](m.value); };
 const natCall = (type, x = {}) => new Promise((ok, no) => {
   const id = String(Math.random()).slice(2);
   natCalls.set(id, [ok, no]);
@@ -1191,9 +1191,10 @@ renderPip();
 // The phone app's back button: it has to know beforehand whether there is somewhere to go back from.
 let toldDeep = false;
 function tellView() {
-  const deep = !$('settings').hidden || !$('week').hidden || !$('adder').hidden;
+  const deep = !$('settings').hidden || !$('week').hidden || !$('adder').hidden || !!document.querySelector('dialog[open]');
   if (deep !== toldDeep) window.ReactNativeWebView?.postMessage(JSON.stringify({ type: 'view', deep: toldDeep = deep }));
 }
+for (const d of document.querySelectorAll('dialog')) new MutationObserver(tellView).observe(d, { attributeFilter: ['open'] });
 function show(view) {
   for (const v of ['home', 'settings', 'week', 'intro']) $(v).hidden = v !== view;
   $('fab').hidden = view !== 'home';
