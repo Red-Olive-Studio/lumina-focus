@@ -17,7 +17,7 @@ export async function start({ sync = '' } = {}) {
       if (sync && f.endsWith('index.html')) b = String(b).replace("default-src 'self';", `default-src 'self'; connect-src 'self' ${sync} ${sync.replace('http', 'ws')};`);
       r.writeHead(e ? 404 : 200, { 'content-type': TYPE[path.extname(f)] || 'text/plain' }); r.end(e ? '' : b); });
   });
-  await new Promise(ok => server.listen(0, '127.0.0.1', ok));
+  await new Promise(ok => server.listen(+process.env.SIM_PORT || 0, '127.0.0.1', ok));
   const browser = await chromium.launch({ channel: process.env.SIM_BROWSER || 'chrome' });
   return { url: `http://127.0.0.1:${server.address().port}/`, browser, stop: async () => { await browser.close(); server.close(); } };
 }
