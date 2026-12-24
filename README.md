@@ -27,7 +27,7 @@
 - **Köşe widget'ı**: Lumina'yı küçültünce her zaman üstte duran küçük bir hap; zamanlayıcıyı ve sıradakini gösterir. Ayarlar'dan köşesini seçin ya da **görev çubuğuna** sürükleyip bırakın: görev çubuğunun rengini alır, 5 saniye sonra nokta ve süreye küçülür, fare gelince yeniden açılır.
 - **Ekleme**: **+** (veya N), ad ve saat (`14:30`) ya da süre (`20m`) yazın.
 
-Arayüz Türkçe ve İngilizce (Ayarlar → Uygulama → Dil; varsayılan olarak Windows'un dili). Görev eklerken Türkçe de yazabilirsiniz: `yarın 9:00 Dişçi`, `Vitamin her gün`, `20dk çay`. Giriş yapmazsanız her şey yalnızca cihazınızda saklanır. Bir hesap açarsanız (Ayarlar → Hesap ve eşitleme) bilgisayarınız ve telefonunuz aynı günü paylaşır; veriler cihazdan çıkmadan şifrelenir. Güncellemeden sonra takvimleri ve ayarları yeniden eklemeniz gerekmez.
+Arayüz Türkçe ve İngilizce (Ayarlar → Uygulama → Dil; varsayılan olarak Windows'un dili). Görev eklerken Türkçe de yazabilirsiniz: `yarın 9:00 Dişçi`, `saat 15:00 toplantı`, `Toplantı 15.00`, `Vitamin her gün 9da`, `20 dk sonra fırın`. Giriş yapmazsanız her şey yalnızca cihazınızda saklanır. Bir hesap açarsanız (Ayarlar → Hesap ve eşitleme) bilgisayarınız ve telefonunuz aynı günü paylaşır; veriler cihazdan çıkmadan şifrelenir. Güncellemeden sonra takvimleri ve ayarları yeniden eklemeniz gerekmez.
 
 ## English
 
@@ -59,7 +59,7 @@ Arayüz Türkçe ve İngilizce (Ayarlar → Uygulama → Dil; varsayılan olarak
 - **Evening**: warm night light (Lumina's tint with warmth and dim sliders, Windows' own Night light, or both), a nudge to sleep, an optional shutdown at a set time, and a **sleep timer** (the moon button, which always asks first): after the time you set in Settings (e.g. 90 min for a movie) the PC sleeps, shuts down or locks. You always get 60 seconds to cancel.
 - **Sounds**: soft bells with a volume slider (Settings → App); every sound peaks at about the same level.
 - **Corner widget**: minimize Lumina and a small always-on-top pill shows the timer and what's next. Alerts pop up there while you work in other apps. Pick its corner in Settings, or drag it onto the taskbar: it takes the taskbar's own tone with soft edges, folds down to the dot and the timer after 5 seconds, and opens up again when the mouse comes by.
-- **Languages**: English and Turkish (Settings → App → Language; follows Windows by default). Turkish input works too: `yarın 9:00 Dişçi`, `Vitamin her gün`, `20dk çay`.
+- **Languages**: English and Turkish (Settings → App → Language; follows Windows by default). Turkish input works too: `yarın 9:00 Dişçi`, `saat 15:00 toplantı`, `Vitamin her gün 9da`, `20 dk sonra fırın`. If something that looks like a time stays in the name, the preview says no time was set.
 - **Your own copy**: Settings → App → *Save a copy of your data* writes one file (without your sign-in); *Restore from a copy* puts it back. Web and desktop.
 - **Updates keep everything**: your data is also mirrored to `%APPDATA%\Lumina\lumina-data.json`, so a new version, a reinstall or cleared app storage never means adding calendars again.
 
@@ -73,7 +73,7 @@ Press **+** (or N), name it, and give it a time (`14:30`) for a task or alarm, o
 
 ## Phone
 
-- **Phone app (Expo Go):** install *Expo Go* from the App Store or Play Store, then open `exp://u.expo.dev/96e272b0-b2b5-451f-b041-5a637c77686b/group/04a83b0b-d5f4-453c-b806-24f6bb0dfd22` (or scan the QR code on the [Expo dashboard](https://expo.dev/accounts/red-olive/projects/lumina-focus)). Reminders arrive as phone notifications even while Lumina is closed, and calendars sync.
+- **Phone app (Expo Go):** install *Expo Go* from the App Store or Play Store, then open `exp://u.expo.dev/96e272b0-b2b5-451f-b041-5a637c77686b/group/04a83b0b-d5f4-453c-b806-24f6bb0dfd22` (or scan the QR code on the [Expo dashboard](https://expo.dev/accounts/red-olive/projects/lumina-focus)). Reminders arrive as phone notifications even while Lumina is closed, and calendars sync. If notifications are turned off, Lumina says so at the top; on Android the back button returns from Settings.
 - **Browser / PWA:** https://red-olive-studio.github.io/lumina-focus/ works offline and can be added to the home screen. In a plain browser, reminders only fire while it's open and calendars don't sync.
 - The focus lock, sleep timer and night light are desktop-only.
 
