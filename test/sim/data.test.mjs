@@ -208,3 +208,19 @@ test('a repeat typed in the name ticks Repeat, and taking it out unticks it', as
   await box.check(); assert.equal(await type('standup 11:00'), true, 'your own tick stays');
   assert.deepEqual(s.errors, []); await s.close();
 });
+
+// Right after an update a cache can hand out the old page with the new scripts.
+test('a page from before the newest buttons still starts with the new scripts', async () => {
+  const s = await open(sim, { at, state: { settings: { coach: false } } }), p = s.page;
+  let stripped = false;
+  await p.route(u => u.pathname === '/', async route => {
+    const res = await route.fetch(), body = (await res.text()).replace(/<p id="permNote"[\s\S]*?<\/p>/, '').replace(/<div id="copyRow">[\s\S]*?<\/div>/, '');
+    stripped = !body.includes('permFix') && !body.includes('copyOpen');
+    await route.fulfill({ response: res, body });
+  });
+  await p.reload(); await s.run(2000);
+  assert.equal(stripped, true);
+  await p.click('#fab'); await p.fill('#aTitle', 'still works'); await p.click('#aAdd');
+  assert.ok((await saved(p)).tasks.some(t => t.title === 'still works'));
+  assert.deepEqual(s.errors, []); await s.close();
+});
