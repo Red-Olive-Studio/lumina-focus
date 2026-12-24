@@ -2,7 +2,7 @@
 // The native side only does what a web page can't: read calendar feeds (no CORS here) and
 // schedule notifications that fire while Lumina is closed.
 import { useEffect, useRef, useState } from 'react';
-import { AppState, Linking, Platform, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { AppState, BackHandler, Linking, Platform, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { WebView } from 'react-native-webview';
@@ -80,6 +80,7 @@ export default function App() {
   const tellPermission = () => queue.then(allowed).then(ok => send({ type: 'perm', ok })).catch(() => {});
 
   // A button tapped on a notification waits here until the page is up, then goes to it once.
+  const deep = useRef(false); // is the page somewhere Android's back button should return from?
   const ready = useRef(false), taps = useRef([]), handled = useRef(new Set());
   const pass = () => { if (ready.current) for (const m of taps.current.splice(0)) send(m); };
   function onTap(r) {
@@ -95,7 +96,12 @@ export default function App() {
     Notifications.getLastNotificationResponseAsync().then(r => { if (r) { onTap(r); return Notifications.clearLastNotificationResponseAsync(); } }).catch(() => {});
     queue = setup().catch(() => {}); // channels exist before anything is scheduled on them
     const back = AppState.addEventListener('change', s => { if (s === 'active' && ready.current) tellPermission(); });
-    return () => { sub.remove(); back.remove(); };
+    const hard = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!ready.current || !deep.current) return false; // at home: leave the app as usual
+      send({ type: 'back' });
+      return true;
+    });
+    return () => { sub.remove(); back.remove(); hard.remove(); };
   }, []);
 
   function onMessage(e) {
@@ -103,6 +109,7 @@ export default function App() {
     let m;
     try { m = JSON.parse(e.nativeEvent.data); } catch { return; }
     if (m.type === 'ready') { ready.current = true; pass(); tellPermission(); }
+    if (m.type === 'view') deep.current = !!m.deep;
     if (m.type === 'settings') Linking.openSettings().catch(() => {});
     if (m.type === 'schedule' && Array.isArray(m.items)) schedule(m.items);
     if (m.type === 'ics') ics(m.url).then(v => reply(m.id, true, v), err => reply(m.id, false, String(err?.message || err)));
@@ -118,7 +125,7 @@ export default function App() {
           source={{ uri: SITE }}
           style={styles.web}
           onMessage={onMessage}
-          onLoadStart={() => { ready.current = false; }}
+          onLoadStart={() => { ready.current = false; deep.current = false; }}
           // the system may end the page's process while Lumina is in the background: start it again instead of a blank screen
           onContentProcessDidTerminate={() => { ready.current = false; web.current?.reload(); }}
           onRenderProcessGone={() => { ready.current = false; setLife(n => n + 1); }}

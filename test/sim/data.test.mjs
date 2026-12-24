@@ -181,3 +181,18 @@ test('two tabs: the end of a focus or a break is said in both, and counted once'
     await s.close();
   }
 });
+
+// The Android shell takes a history entry for a page load (and would hold back notification taps for good), so the
+// phone app gets none; it is told when there is something to go back from instead.
+test('phone app: no history entries; it hears when the back button has somewhere to go, and back goes there', async () => {
+  const s = await open(sim, { at, state: { settings: { coach: false } } }), p = s.page;
+  await p.evaluate(() => { window.sent = []; const post = window.ReactNativeWebView.postMessage; window.ReactNativeWebView.postMessage = m => { const x = JSON.parse(m); if (x.type === 'view') window.sent.push(x.deep); post(m); }; });
+  const length = await p.evaluate(() => history.length);
+  const back = () => p.evaluate(() => window.onNative({ type: 'back' }));
+  await p.click('#openSettings');
+  await back(); assert.equal(await p.isVisible('#settings'), false); assert.equal(await p.isVisible('#home'), true);
+  await p.click('#fab'); await back(); assert.equal(await p.isVisible('#adder'), false);
+  assert.deepEqual(await p.evaluate(() => window.sent), [true, false, true, false]);
+  assert.equal(await p.evaluate(() => history.length), length);
+  assert.deepEqual(s.errors, []); await s.close();
+});
