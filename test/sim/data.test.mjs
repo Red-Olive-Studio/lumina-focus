@@ -198,3 +198,13 @@ test('phone app: no history entries; it hears when the back button has somewhere
   assert.equal(await p.evaluate(() => history.length), length);
   assert.deepEqual(s.errors, []); await s.close();
 });
+
+test('a repeat typed in the name ticks Repeat, and taking it out unticks it', async () => {
+  const s = await open(sim, { at: +new Date('2026-12-24T10:00:00+03:00'), state: { settings: { coach: false } } }), p = s.page;
+  const box = p.locator('#adder input[type=checkbox]').first(), type = async t => { await p.fill('#aTitle', t); await s.run(300); return box.isChecked(); };
+  await p.click('#fab');
+  assert.equal(await type('every monday 10:00 standup'), true);
+  assert.equal(await type('standup 10:00'), false);
+  await box.check(); assert.equal(await type('standup 11:00'), true, 'your own tick stays');
+  assert.deepEqual(s.errors, []); await s.close();
+});

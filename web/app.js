@@ -1034,7 +1034,7 @@ function openAdder(on, x = null) {
   $('fab').setAttribute('aria-expanded', on);
   $('fab').classList.toggle('open', on);
   tellView();
-  if (on) { $('adder').reset(); A.day.value = A.day.min = dk(); A.day.dataset.touched = ''; A.lead.value = S.settings.taskLead; A.gcal.checked = S.settings.gcal; repDays = ALL; repTouched = false;
+  if (on) { $('adder').reset(); A.day.value = A.day.min = dk(); A.day.dataset.touched = ''; A.lead.value = S.settings.taskLead; A.gcal.checked = S.settings.gcal; repDays = ALL; repTouched = false; delete A.daily.dataset.auto;
     if (x) { // edit: the same form, filled in
       A.title.value = x.title; A.when.value = x.time; A.daily.checked = x.daily; A.alarm.checked = !!x.alarm; A.lead.value = x.lead ?? S.settings.taskLead; A.gcal.checked = false;
       if (!x.daily) { A.day.value = x.date; A.day.dataset.touched = '1'; }
@@ -1055,7 +1055,7 @@ function draft() {
     return { timer: { id: crypto.randomUUID(), endsAt: end, label }, text: `${label}: ${dur(min * 60)} timer, ends ${clockOf(end)}${hint}` };
   }
   if (!p) return { err: whenTxt ? 'Give it a name' : '' };
-  const time = w?.time || p.time, daily = A.daily.checked || !!p.daily, days = daily && (p.rep && !repTouched ? p.rep : repDays);
+  const time = w?.time || p.time, daily = (A.daily.checked && !A.daily.dataset.auto) || !!p.daily, days = daily && (p.rep && !repTouched ? p.rep : repDays);
   if (daily && !days.length) return { err: 'Pick at least one day' };
   let date = A.day.dataset.touched && A.day.value ? A.day.value : dayKey(addDays(keyDate(dk()), p.days));
   if (!daily && time && date === dk() && !(editing && editing.date === date && editing.time === time)) { // today's 05:30 is the coming night; already passed: tomorrow
@@ -1072,6 +1072,9 @@ function draft() {
 }
 function updAdder() {
   const d = draft(), timer = !!d.timer;
+  // "every monday" typed in the name ticks Repeat, and leaving it out unticks it again
+  if (d.task?.daily && !A.daily.checked) { A.daily.checked = true; A.daily.dataset.auto = '1'; }
+  else if (!d.task?.daily && A.daily.dataset.auto) { A.daily.checked = false; delete A.daily.dataset.auto; }
   $('aDayRow').hidden = timer || !!d.task?.daily; $('aToggles').hidden = timer; $('aDays').hidden = timer || !d.task?.daily;
   A.lead.hidden = A.alarm.parentNode.hidden = !(d.task ? d.task.time : /\d[:.]\d/.test(A.when.value)); // only a set time can ring
   if (d.task?.daily && !repTouched && d.task.days && repDays !== d.task.days) { repDays = d.task.days; drawRep(); }
@@ -1084,6 +1087,7 @@ function updAdder() {
 $('fab').onclick = () => openAdder($('adder').hidden);
 $('aCancel').onclick = () => openAdder(false);
 for (const i of [A.title, A.when, A.daily, A.alarm, A.lead]) i.oninput = updAdder;
+A.daily.oninput = () => { delete A.daily.dataset.auto; updAdder(); };
 A.day.onchange = () => { A.day.dataset.touched = '1'; updAdder(); };
 for (const b of document.querySelectorAll('[data-d]')) b.onclick = () => {
   A.day.value = dayKey(addDays(keyDate(dk()), +b.dataset.d));
