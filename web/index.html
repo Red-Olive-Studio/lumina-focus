@@ -357,6 +357,10 @@
     <label class="chk desk"><input type="checkbox" data-s="login"> Start with Windows</label>
     <label>Language <select id="lang"><option value="auto">Automatic</option><option value="en">English</option><option value="tr">Türkçe</option></select></label>
   </div>
+  <div id="copyRow">
+    <p class="help"><button type="button" id="copySave" class="soft small">Save a copy of your data</button> <button type="button" id="copyOpen" class="soft small">Restore from a copy</button><input type="file" id="copyFile" accept=".json,application/json" hidden></p>
+    <p id="copySay" class="help" role="status"></p>
+  </div>
   </details>
   <button id="closeSettings" class="primary">Back</button>
 

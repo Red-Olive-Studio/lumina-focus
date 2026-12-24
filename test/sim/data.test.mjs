@@ -57,3 +57,27 @@ test('Turkish: reminder buttons are read in Turkish; a calendar link needs no na
   assert.deepEqual((await saved(s.page)).cals.map(c => c.name), ['Takvim']);
   await s.close();
 });
+
+test('a copy of your day can be saved and put back; a wrong file changes nothing', async () => {
+  const s = await open(sim, { device: 'browser', at, state: { tasks: [{ id: 'a', title: 'In the copy', time: '15:00', date: '2026-12-24' }] } });
+  await s.page.clock.resume();
+  await s.page.evaluate(() => localStorage.setItem('lumina:sync', JSON.stringify({ email: 'a@example.test', token: 'SECRET-TOKEN', key: 'SECRET-KEY' })));
+  await s.page.click('#openSettings'); await s.page.click('details.sect:has(#copySave) > summary');
+  const [dl] = await Promise.all([s.page.waitForEvent('download'), s.page.click('#copySave')]);
+  const copy = (await import('node:fs')).readFileSync(await dl.path(), 'utf8');
+  assert.match(dl.suggestedFilename(), /^lumina-2026-12-24\.json$/);
+  assert.doesNotMatch(copy, /SECRET/);
+  const give = text => s.page.setInputFiles('#copyFile', { name: 'c.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+  for (const bad of ['not json', '{"lumina":1,"state":{"settings":{},"tasks":"x"}}', '{"lumina":1,"state":{"settings":{},"tasks":[],"meals":[null]}}']) {
+    await give(bad); await s.page.waitForSelector('#copySay:has-text("not a Lumina copy")');
+    assert.ok((await saved(s.page)).tasks.some(x => x.id === 'a'));
+  }
+  await s.page.evaluate(() => localStorage.removeItem('lumina:sync'));
+  await s.page.click('#closeSettings'); await s.page.click('button[aria-label="Remove In the copy"]');
+  await s.page.click('#openSettings'); await give(copy);
+  await Promise.all([s.page.waitForEvent('load'), s.page.click('#askOk')]);
+  await s.page.waitForSelector('#plan :text("In the copy")');
+  assert.ok((await saved(s.page)).tasks.some(x => x.id === 'a'));
+  assert.deepEqual(s.errors, []);
+  await s.close();
+});

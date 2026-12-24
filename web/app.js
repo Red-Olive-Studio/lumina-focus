@@ -131,7 +131,9 @@ function rollOver() {
 }
 let lastSave = 0;
 let warnedFull = 0;
+let restoring = false; // a restored copy is waiting for the reload: nothing may write over it
 const save = () => {
+  if (restoring) return;
   lastSave = Date.now();
   try { localStorage.setItem(KEY, JSON.stringify(S)); warnedFull = 0; } catch {
     try { localStorage.setItem(KEY, JSON.stringify({ ...S, cal: { events: [], at: 0 } })); } catch { // the calendar cache is read again; your day can't be
@@ -1117,6 +1119,33 @@ $('addRem').onsubmit = e => {
   changed();
 };
 $('calSync').onclick = syncCal;
+// A copy you can keep: your day without your sign-in. Not in the phone app, whose web view can't save files.
+$('copyRow').hidden = !!nat;
+$('copySave').onclick = () => {
+  const files = Object.fromEntries(S.cals.filter(c => c.file).map(c => [c.id, localStorage.getItem(fileKey(c.id)) || '']));
+  const href = URL.createObjectURL(new Blob([JSON.stringify({ lumina: 1, state: S, files })], { type: 'application/json' }));
+  Object.assign(document.createElement('a'), { href, download: `lumina-${dayKey(Date.now())}.json` }).click();
+  setTimeout(() => URL.revokeObjectURL(href), 60000);
+};
+$('copyOpen').onclick = () => $('copyFile').click();
+$('copyFile').onchange = async e => {
+  const f = e.target.files[0], say = x => { $('copySay').textContent = tr(x); };
+  e.target.value = '';
+  if (!f) return;
+  say('');
+  let c; try { c = JSON.parse(await f.text()); } catch {}
+  const list = x => x === undefined || (Array.isArray(x) && x.every(v => v && typeof v === 'object'));
+  if (c?.lumina !== 1 || !c.state?.settings || !Array.isArray(c.state.tasks) || !LISTED.every(k => list(c.state[k]))) return say('That is not a Lumina copy. Nothing was changed.');
+  ask('Replace everything here with the copy? If you sync, your other devices get it too.', 'Replace', () => {
+    try {
+      try { localStorage.setItem(KEY + ':before-restore', JSON.stringify(S)); } catch {}
+      for (const [id, text] of Object.entries(c.files || {})) localStorage.setItem(fileKey(id), String(text));
+      localStorage.setItem(KEY, JSON.stringify(c.state));
+    } catch { return say('Not saved: storage is full. Remove an imported calendar or old meeting notes.'); }
+    restoring = true;
+    location.reload();
+  });
+};
 for (const b of document.querySelectorAll('[data-link]')) b.onclick = () => openLink(b.dataset.link);
 // Desktop: the version at the bottom of Settings, and a notice once when a newer one is on GitHub.
 async function checkUpdate() {
