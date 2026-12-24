@@ -48,3 +48,12 @@ test('a brand new Lumina: nothing over the intro, and nothing from before it was
   assert.match(await page.innerText('#plan'), /Vitamins/);
   await ctx.close();
 });
+
+test('Turkish: reminder buttons are read in Turkish; a calendar link needs no name', async () => {
+  const s = await open(sim, { at, lang: 'tr' });
+  assert.equal(await s.page.locator('button[aria-label="Yapıldı, yeniden saymaya başla: 🪑 Dik otur"]').count(), 1);
+  await s.page.click('#openSettings'); await s.page.click('details.sect:has(#addCal) > summary');
+  await s.page.fill('#addCal [name=url]', 'https://calendar.example/a.ics'); await s.page.click('#addCal button'); await s.run(1000);
+  assert.deepEqual((await saved(s.page)).cals.map(c => c.name), ['Takvim']);
+  await s.close();
+});

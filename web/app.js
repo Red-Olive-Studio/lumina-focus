@@ -786,7 +786,7 @@ function row(i, t) {
 
   const doable = (x && !i.ahead) || kind === 'remind';
   const done = x && !i.ahead && isDone(x);
-  const label = x ? i.title : 'Done, start counting again: ' + i.title; // tasks are checkboxes: the name plus checked/unchecked
+  const label = x ? i.title : 'Done, start counting again: ' + tr(i.title); // tasks are checkboxes: the name plus checked/unchecked. A reminder's words may be ours, so translated
   const dot = doable
     ? el('button', { className: 'dot', title: x ? (done ? 'Undo' : 'Mark done') : 'Done, start counting again', ariaLabel: label, ...(x && { role: 'checkbox', ariaChecked: String(!!done) }),
       onclick: () => x ? setDone(x, !done) : (S.last[i.rem.id] = now(), sfx('remind'), changed()) })
@@ -804,7 +804,7 @@ function row(i, t) {
   if (i.ev?.join && !i.allDay && i.ev.start - t < 15 * MIN && i.ev.end > t) acts.append(el('button', { className: 'soft small join', textContent: 'Join', title: 'Join the call', ariaLabel: 'Join ' + i.title, onclick: () => openLink(i.ev.join) }));
   if (i.ev && !i.allDay) acts.append(iconBtn('note', 'Notes: ' + i.title, () => openNote(i.ev), !!S.notes[evKey(i.ev)]));
   if (i.ev) acts.append(iconBtn('x', 'Remove from Lumina (stays in your calendar): ' + i.title, () => hide(evKey(i.ev), (i.ev.end || i.ev.start) + 864e5, i.ev.title)));
-  if (i.rem) acts.append(iconBtn('x', 'Turn off (back on in Settings): ' + i.rem.text, () => { i.rem.on = false; log('Turned off: ' + i.rem.text); changed(); }));
+  if (i.rem) acts.append(iconBtn('x', 'Turn off (back on in Settings): ' + tr(i.rem.text), () => { i.rem.on = false; log('Turned off: ' + i.rem.text); changed(); }));
   if (i.timer) acts.append(iconBtn('x', 'Cancel timer: ' + i.title, () => { S.timers = S.timers.filter(y => y !== i.timer); log('Timer cancelled: ' + i.title); changed(); }));
   const color = i.ev && S.cals.find(c => c.name === i.ev.cal)?.color;
   // task and event names are the user's own words: shown as typed, never translated
@@ -1157,11 +1157,12 @@ $('introGo').onclick = () => { S.introSeen = true; save(); show('home'); };
 $('addCal').onsubmit = e => {
   e.preventDefault();
   const v = Object.fromEntries(new FormData(e.target));
-  const name = v.name.trim(), url = icsUrl(v.url);
-  if (!name || !url) return;
+  const name = v.name.trim() || tr('Calendar'), url = icsUrl(v.url);
+  if (!url) return;
   if (!/^https?:\/\//i.test(url)) { $('calStatus').textContent = tr('That is not a web link. Paste the iCal address that starts with https://'); return; }
   S.cals.push({ id: crypto.randomUUID(), name: freeName(name), url, color: CAL_COLORS[S.cals.length % CAL_COLORS.length] });
   e.target.reset();
+  save(); // kept now: the first download can take long, or never answer
   syncCal();
 };
 const freeName = name => { let nm = name; for (let i = 2; S.cals.some(c => c.name === nm); i++) nm = `${name} ${i}`; return nm; };

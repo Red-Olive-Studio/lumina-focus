@@ -44,6 +44,7 @@ export function parseWhen(s) {
   s = s.trim().toLowerCase();
   let m;
   if ((m = s.match(/^(\d{1,2})(?:[:.](\d{2}))? ?(am|pm)?$/)) && (m[2] || m[3])) { const t = clock(m[1], m[2], m[3]); return t && { time: t }; }
+  if ((m = s.match(/^(\d\d)(\d\d)$/)) && clock(m[1], m[2])) return { time: clock(m[1], m[2]) };
   if ((m = s.match(/^(\d{1,2}) ?h ?(\d{1,2}) ?m?$/))) return { min: +m[1] * 60 + +m[2] };
   if ((m = s.match(/^(\d+(?:[.,]\d+)?) ?(m|mins?|minutes?|h|hrs?|hours?|dk|dakika|sa|saat)?$/))) {
     const n = +m[1].replace(',', '.') * (/^(h|sa)/.test(m[2]) ? 60 : 1);

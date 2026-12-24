@@ -29,6 +29,10 @@ test('parseWhen', () => {
   assert.deepEqual(parseWhen('1.5h'), { min: 90 });
   assert.deepEqual(parseWhen('1h30'), { min: 90 });
   assert.deepEqual(parseWhen('90'), { min: 90 });
+  assert.deepEqual(parseWhen('1430'), { time: '14:30' }); // four digits are a clock, not 23 hours of timer
+  assert.deepEqual(parseWhen('0900'), { time: '09:00' });
+  assert.deepEqual(parseWhen('180'), { min: 180 });
+  assert.deepEqual(parseWhen('2599'), { min: 2599 });
   assert.equal(parseWhen('25:00'), null);
   assert.equal(parseWhen('0m'), null);
   assert.equal(parseWhen('soon'), null);

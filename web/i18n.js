@@ -108,7 +108,7 @@ const WORDS = {
   'Allow it': 'İzin ver', 'Pick from open windows': 'Açık pencerelerden seç', '+ app': '+ uygulama', '+ tab': '+ sekme', 'No open windows found.': 'Açık pencere bulunamadı.',
   'An app name (chrome, code) allows the whole app. A word from a tab\'s title (github, docs) allows only those tabs, so other Chrome tabs get covered. The taskbar and Start never lock, and the cover always lets you pause.':
     'Bir uygulama adı (chrome, code) uygulamanın tamamına izin verir. Sekme başlığından bir kelime (github, docs) yalnızca o sekmelere izin verir, diğer Chrome sekmeleri kapanır. Görev çubuğu ve Başlat hiç kilitlenmez, kapak her zaman duraklatmanıza izin verir.',
-  'Calendars': 'Takvimler', 'Name, e.g. Work': 'Ad, ör. İş', 'Calendar name': 'Takvim adı', 'Calendar link, or email for a public one': 'Takvim bağlantısı ya da herkese açıksa e-postası',
+  'Calendars': 'Takvimler', 'Name (optional), e.g. Work': 'Ad (isteğe bağlı), ör. İş', 'Calendar': 'Takvim', 'Calendar name': 'Takvim adı', 'Calendar link, or email for a public one': 'Takvim bağlantısı ya da herkese açıksa e-postası',
   'Calendar link': 'Takvim bağlantısı', 'Add calendar': 'Takvim ekle', 'Sync now': 'Şimdi eşitle', 'Import a file (.ics or .zip)': 'Dosya içe aktar (.ics ya da .zip)',
   'Name': 'Ad', 'Heads-up': 'Ön uyarı', 'Show on the timeline': 'Zaman çizelgesinde göster', 'Hidden from the timeline': 'Zaman çizelgesinde gizli',
   'Sample calendar': 'Örnek takvim', 'Imported file': 'İçe aktarılan dosya', 'Not synced yet': 'Henüz eşitlenmedi', 'No calendars yet': 'Henüz takvim yok', 'Syncing…': 'Eşitleniyor…',
