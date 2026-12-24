@@ -317,8 +317,9 @@ test('parseAdd: a day and a time together, the everyday ways', () => {
   const thu = new Date(2026, 11, 24, 10), p = s => parseAdd(s, thu), task = (title, time, days) => ({ time, title, daily: false, days });
   for (const [s, want] of [['cuma günü saat 14:00 toplantı', task('toplantı', '14:00', 1)], ['Toplantı cuma günü 14:00', task('Toplantı', '14:00', 1)], ['salı günü rapor', task('rapor', '', 5)],
     ['pazartesi günü saat 9 dişçi', task('dişçi', '09:00', 4)], ['cuma saat 14 toplantı', task('toplantı', '14:00', 1)], ['saat 14:00 cuma toplantı', task('toplantı', '14:00', 1)],
-    ['tomorrow at 9am dentist', task('dentist', '09:00', 1)], ['on friday at 3pm review', task('review', '15:00', 1)]]) assert.deepEqual(p(s), want, s);
+    ['tomorrow at 9am dentist', task('dentist', '09:00', 1)], ['Lunch with Sam at noon', task('Lunch with Sam', '12:00', 0)], ['tomorrow at noon call', task('call', '12:00', 1)], ['on friday at 3pm review', task('review', '15:00', 1)]]) assert.deepEqual(p(s), want, s);
   for (const s of ['her pazartesi saat 10 rapor', 'every monday at 10am rapor']) assert.deepEqual([p(s).title, p(s).time, p(s).rep], ['rapor', '10:00', [1]], s);
+  assert.equal(p('Watch High Noon').title, 'Watch High Noon');
   assert.equal(p('friday at 5 star hotel').title, 'at 5 star hotel');
   assert.equal(p('Kurban bayramının ilk günü').title, 'Kurban bayramının ilk günü');
   assert.equal(p('Semt pazar günü broşürü bas').title, 'Semt pazar günü broşürü bas');

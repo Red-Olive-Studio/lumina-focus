@@ -104,7 +104,8 @@ export function parseAdd(text, now = new Date()) {
   const typed = text.trim().replace(/\s+/g, ' ').replace(/(\d\d|da|de|ta|te)\.$/i, '$1')
     // "cuma günü" is "cuma": only where it opens or closes the text, or meets a time
     .replace(/^(pazartesi|salı|çarşamba|perşembe|cumartesi|cuma|pazar) günü(?= )/iu, '$1').replace(/(?<= )(pazartesi|salı|çarşamba|perşembe|cumartesi|cuma|pazar) günü(?=$| saat | \d)/iu, '$1');
-  const read = spoken(typed.replace(/(?<!\p{L})yarım saat sonra(?!\p{L})/iu, '30 dk sonra')), p = parseText(read, now);
+  const read = spoken(typed.replace(/(?<!\p{L})yarım saat sonra(?!\p{L})/iu, '30 dk sonra')
+    .replace(/ at noon$/i, ' at 12:00').replace(/^((?:today|tomorrow) )?at noon /i, '$112:00 ')), p = parseText(read, now);
   // a rewritten time that didn't end up being used must not show up in your words
   return p && !p.timer && !p.time && read !== typed ? parseText(typed, now) : p;
 }
