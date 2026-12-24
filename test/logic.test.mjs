@@ -295,11 +295,12 @@ test('parseAdd: the ways people actually write a time, Turkish and English', () 
     ['saat 15:00 toplantı', task('toplantı', '15:00')], ['Dişçi yarın saat 9', task('Dişçi', '09:00', 1)], ['saat 9 dişçi', task('dişçi', '09:00')],
     ['Toplantı 15.00', task('Toplantı', '15:00')], ["15:00'te toplantı", task('toplantı', '15:00')], ["Toplantı saat 15.30'da", task('Toplantı', '15:30')],
     ['yarın 09.30 sunum', task('sunum', '09:30', 1)], ['Vitamin her gün 9da', task('Vitamin', '09:00', 0, true)], ['Vitamins daily 9am', task('Vitamins', '09:00', 0, true)],
+    ['Yarın saat 14:00’te doktor', task('doktor', '14:00', 1)], ['her gün 9da vitamin', task('vitamin', '09:00', 0, true)], ['Toplantı 15.00.', task('Toplantı', '15:00')],
     ['akşam saat 8 annemi ara', task('annemi ara', '20:00')], ["akşam 8'de annemi ara", task('annemi ara', '20:00')],
   ]) assert.deepEqual(p(s), want, s);
   // left exactly as typed: not a time, or a guess we won't make
-  for (const s of ['Buy 2 milk', 'Room 1430 booking', 'Sürüm 2.10', 'Fiyat 12.50', 'Fatura 15.00 TL öde', '1 saat 15 dk çalış raporu', 'saat 3 gibi ara', 'Kol saati al', "5'te 1 indirim", 'Bölüm 3.14', 'call mom at 5', 'Rapor 24.12'])
+  for (const s of ['Buy 2 milk', 'Room 1430 booking', 'Sürüm 2.10', 'Fiyat 12.50', 'Fatura 15.00 TL öde', '1 saat 15 dk çalış raporu', 'saat 3 gibi ara', 'Kol saati al', "5'te 1 indirim", 'Bölüm 3.14', 'call mom at 5', 'Rapor 24.12', 'akşam 12de ilaç al'])
     assert.equal(p(s)?.time ?? '', '', s);
-  for (const [s, min, label] of [['20 dk sonra fırın', 20, 'fırın'], ['1 saat sonra ara', 60, 'ara'], ['in 20 minutes tea', 20, 'tea'], ['tea in 20 min', 20, 'tea'], ['yarım saat sonra çay', 30, 'çay'], ['fırın 20 dk sonra', 20, 'fırın']])
+  for (const [s, min, label] of [['20 dk sonra fırın', 20, 'fırın'], ['1 saat sonra ara', 60, 'ara'], ['in 20 minutes tea', 20, 'tea'], ['tea in 20 min', 20, 'tea'], ['yarım saat sonra çay', 30, 'çay'], ['fırın 20 dk sonra', 20, 'fırın'], ['1 saat 15 dk sonra fırın', 75, 'fırın'], ['1h 30m nap', 90, 'nap']])
     assert.deepEqual(p(s), { timer: true, min, label }, s);
 });
