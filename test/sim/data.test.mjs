@@ -125,3 +125,20 @@ test('larger text: off by default, on this device only, and still fits a narrow 
   assert.deepEqual(await outside(), []);
   await s.close();
 });
+
+test('two tabs: a task alarm and a timer show in both, so the one you are looking at never stays silent', async () => {
+  for (const [name, state] of [['Call the bank', { tasks: [{ id: 'a', title: 'Call the bank', time: '10:01', date: '2026-12-24', alarm: true }] }],
+    ['Tea', { timers: [{ id: 't', endsAt: at + 60000, label: 'Tea' }] }]]) {
+    const s = await open(sim, { device: 'browser', at, state: { settings: { coach: false }, guards: { screen: false }, seen: at, lastBreak: at, ...state } });
+    const b = await s.ctx.newPage();
+    await b.clock.install({ time: at + 5000 }); await b.goto(sim.url); await b.clock.runFor(2000);
+    const watch = p => p.evaluate(() => { window.shown = []; const box = document.getElementById('toast'); new MutationObserver(() => { if (!box.hidden) window.shown.push(document.getElementById('toastText').textContent); }).observe(box, { attributes: true, subtree: true, childList: true }); });
+    await watch(s.page); await watch(b);
+    await s.run(90000); // the clock is shared by both tabs
+    await new Promise(r => setTimeout(r, 300));
+    for (const [tab, p] of [['first tab', s.page], ['second tab', b]]) assert.match((await p.evaluate(() => window.shown)).join('|'), new RegExp(name), `${name}: ${tab}`);
+    await s.run(5000);
+    assert.equal((await saved(s.page)).timers.length, 0); // and it doesn't come back
+    await s.close();
+  }
+});

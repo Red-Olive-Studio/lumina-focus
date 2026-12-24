@@ -157,6 +157,9 @@ addEventListener('storage', e => {
     const old = new Map(S[k].map(x => [x.id, x]));
     next[k] = (next[k] || []).map(v => { const x = old.get(v.id); if (!x) return v; for (const p in x) if (!(p in v)) delete x[p]; return Object.assign(x, v); });
   }
+  // Ringing is each tab's own business: the one you're looking at must not stay quiet because a hidden one got there first.
+  next.fired = S.fired;
+  next.timers.push(...S.timers.filter(x => x.endsAt <= now() + 3000 && !next.timers.some(y => y.id === x.id))); // it just rang there: let it ring here too
   if (!next.cal?.at && S.cal.at && next.cals.length) next.cal = S.cal; // saved without the cache: keep ours
   Object.assign(S, next);
   renderRems(); planKey = ''; tick();
