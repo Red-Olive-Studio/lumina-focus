@@ -79,7 +79,7 @@ export const onDay = (x, key) => !x.days?.length || x.days.includes(keyDate(key)
 // Only what can't easily be something else: a bare hour or a dotted time must open or close the text.
 const EK = "(?:['’]?(?:te|ta|de|da)(?!\\p{L}))"; // phones type the curly apostrophe
 function spoken(s) {
-  const edge = (at, len) => !s.slice(0, at).replace(/^(?:(?:bugün|yarın|yarin|her ?gün) )+/i, '').trim() || at + len === s.length;
+  const edge = (at, len) => !s.slice(0, at).replace(/^(?:(?:bugün|yarın|yarin|her ?gün|(?:her )?(?:pazartesi|salı|çarşamba|perşembe|cumartesi|cuma|pazar)) )+/i, '').trim() || at + len === s.length;
   const out = (all, part, h, min, at) => {
     h = +h;
     if (part && /^akşam$/i.test(part) && h === 12) return all; // noon or midnight?
@@ -100,7 +100,9 @@ function spoken(s) {
 // "9am Vitamins daily", "20m tea" (timer), "Read" (to-do), and in Turkish "yarın 9:00 Dişçi", "Vitamin her gün".
 // `days` = days from today.
 export function parseAdd(text, now = new Date()) {
-  const typed = text.trim().replace(/\s+/g, ' ').replace(/(\d\d|da|de|ta|te)\.$/i, '$1');
+  const typed = text.trim().replace(/\s+/g, ' ').replace(/(\d\d|da|de|ta|te)\.$/i, '$1')
+    // "cuma günü" is "cuma": only where it opens or closes the text, or meets a time
+    .replace(/^(pazartesi|salı|çarşamba|perşembe|cumartesi|cuma|pazar) günü(?= )/iu, '$1').replace(/(?<= )(pazartesi|salı|çarşamba|perşembe|cumartesi|cuma|pazar) günü(?=$| saat | \d)/iu, '$1');
   const read = spoken(typed.replace(/(?<!\p{L})yarım saat sonra(?!\p{L})/iu, '30 dk sonra')), p = parseText(read, now);
   // a rewritten time that didn't end up being used must not show up in your words
   return p && !p.timer && !p.time && read !== typed ? parseText(typed, now) : p;
@@ -109,6 +111,8 @@ function parseText(text, now) {
   let s = text, daily = false, days = null, m, d, time = '';
   let rep = null; // "Invoices every monday 10:00", "Plan weekdays 9:30", "Gym her salı"
   if ((m = s.match(/^(.+?) ((?:every|her) )?(\p{L}+(?: ?(?:,|&| and | ve ) ?\p{L}+)*|hafta (?:içi|sonu))((?: at)? \d{1,2}(?::\d{2})? ?(?:am|pm)?)?$/iu)) && (m[2] || /^(week|work|hafta)/i.test(m[3])) && (rep = weekdays(m[3]))) { daily = true; s = m[1] + (m[4] || ''); }
+  // the repeat said first: "her pazartesi 10:00 rapor"
+  if (!rep && (m = s.match(/^(?:every|her) (\p{L}+) (?:at )?(\d{1,2}(?::\d\d(?: ?[ap]m)?| ?[ap]m) .+)$/iu)) && (rep = weekdays(m[1]))) { daily = true; s = m[2]; }
   if ((m = s.match(/^(?:every ?day|her ?gün) (?=\d{1,2}(?:[:.]\d\d| ?[ap]m))(.+)$/i))) { daily = true; s = m[1]; }
   if ((m = s.match(/ (?:daily|every ?day|her ?gün)((?: at)? \d{1,2}(?::\d{2})? ?(?:am|pm)?)?$/i))) { daily = true; s = s.slice(0, m.index) + (m[1] || ''); }
   // a timer: "20m tea", "in 20 minutes tea", "20 dk sonra fırın", "tea in 20 min", "fırın 20 dk sonra"
@@ -118,11 +122,12 @@ function parseText(text, now) {
   if ((m = s.match(/^(?:in )?(\d+) ?(?:h|hrs?|hours?|sa|saat) (\d+) ?(?:m|mins?|minutes?|dk|dakika)(?!\p{L}) ?(.*)$/iu))) return { timer: true, min: m[1] * 60 + +m[2], label: m[3].replace(/^(?:sonra|later)(?!\p{L}) ?/iu, '') };
   if ((m = s.match(new RegExp(`^(?:in )?${N}${U} ?(.*)$`, 'iu')))) return timer(m[1], m[2], m[3].replace(/^(?:sonra|later)(?!\p{L}) ?/iu, ''));
   if ((m = s.match(new RegExp(`^(.+?) in ${N}${U}$`, 'iu'))) || ((m = s.match(new RegExp(`^(.+?) ${N}${U} sonra$`, 'iu'))) && !/[dt][ae]n$/i.test(m[1]))) return timer(m[2], m[3], m[1]);
-  if ((m = s.match(/^(?:on )?(\p{L}+) (.+)$/iu)) && (d = dayOff(m[1], now)) !== null) { days = d; s = m[2]; }
+  if ((m = s.match(/^(?:on )?(\p{L}+) (.+)$/iu)) && (d = dayOff(m[1], now)) !== null) { days = d; s = m[2].replace(/^at (?=\d)/i, ''); }
   const T = '(\\d{1,2})(?::(\\d{2}))? ?(am|pm)?';
   let t;
   if ((m = s.match(new RegExp(`^${T} (.+)$`, 'i'))) && (m[2] || m[3]) && (t = clock(m[1], m[2], m[3]))) [time, s] = [t, m[4]];
   else if ((m = s.match(new RegExp(`^(.+?) (?:at )?${T}$`, 'i'))) && (m[3] || m[4]) && (t = clock(m[2], m[3], m[4]))) [time, s] = [t, m[1]];
+  if (days === null && time && (m = s.match(/^(bugün|yarın|yarin|pazartesi|salı|çarşamba|perşembe|cumartesi|cuma) (.+)$/iu))) { days = dayOff(m[1], now); s = m[2]; }
   if (days === null && (m = s.match(/ (?:on )?(\p{L}+)$/iu)) && (d = dayOff(m[1], now)) !== null) { days = d; s = s.slice(0, m.index); }
   if (!time && (m = s.match(new RegExp(`^${T}$`, 'i'))) && (m[2] || m[3]) && clock(m[1], m[2], m[3])) return null; // "9am" alone is a time, not a name
   s = s.replace(/ ?[,;]$/, '');
