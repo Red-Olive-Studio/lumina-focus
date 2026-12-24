@@ -123,6 +123,7 @@ const WORDS = {
   'Save a copy of your data': 'Verilerinin yedeğini indir', 'Restore from a copy': 'Yedekten geri yükle',
   'That is not a Lumina copy. Nothing was changed.': 'Bu bir Lumina yedeği değil. Hiçbir şey değişmedi.',
   'Replace everything here with the copy? If you sync, your other devices get it too.': 'Buradaki her şey yedekle değiştirilsin mi? Eşitleme açıksa diğer cihazların da güncellenir.',
+  'Larger text': 'Daha büyük yazı',
   'That is not a web link. Paste the iCal address that starts with https://': 'Bu bir web bağlantısı değil. https:// ile başlayan iCal adresini yapıştırın.',
   'No calendar found in that file.': 'Bu dosyada takvim bulunamadı.', 'That file is too big to keep. Export one calendar at a time.': 'Bu dosya saklamak için çok büyük. Takvimleri tek tek dışa aktarın.',
   'Evening': 'Akşam', 'Screen-time nudge after': 'Ekran süresi uyarısı, şu kadar sonra', 'Screen-time nudge after, minutes': 'Ekran süresi uyarısı, dakika',

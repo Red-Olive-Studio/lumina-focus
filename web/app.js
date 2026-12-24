@@ -29,7 +29,7 @@ const preset = ([id, icon, text, every, on]) => ({ id, icon, text, every, on });
 const CAL_COLORS = ['#6A5BD0', '#2F8C79', '#C2557A', '#3A7BD5', '#B7791F', '#5E8B3A'], COLOR_NAMES = ['Violet', 'Teal', 'Rose', 'Blue', 'Amber', 'Green'];
 const DEFAULT = {
   settings: {
-    focus: 25, short: 5, long: 15, longEvery: 0, autoNext: true, sound: true, volume: 70, alert: 'popup', theme: 'system',
+    focus: 25, short: 5, long: 15, longEvery: 0, autoNext: true, sound: true, volume: 70, alert: 'popup', theme: 'system', big: false,
     wake: '07:00', bed: '23:30', login: false, prep: 30, sleepMin: 90, sleepAction: 'sleep', taskLead: 0, gcal: false, pipAt: 'br',
     coach: true, workAt: '09:00', workEnd: '18:00', workDays: [1, 2, 3, 4, 5], // a push to start, a look back at the end
     phoneGap: 60, // phone, while closed: body reminders at most this often (minutes, 0 = none)
@@ -900,6 +900,7 @@ function render(t) {
   $('sleepBtn').setAttribute('aria-pressed', !!sl);
   $('sleepBtn').title = $('sleepBtn').ariaLabel = tr(sl ? `Sleep timer: ${fmt((sl.endsAt - t) / 1000)} left` : `Sleep timer: in ${dur(s.sleepMin * 60)} ${SLEEPDO[s.sleepAction]}`);
   document.documentElement.dataset.theme = s.theme;
+  document.documentElement.toggleAttribute('data-big', !!s.big);
   const q = t < S.quietUntil;
   $('quiet').classList.toggle('on', q);
   $('quiet').setAttribute('aria-pressed', q);

@@ -110,3 +110,18 @@ test('the back button leaves Settings, not Lumina', async () => {
   assert.deepEqual(s.errors, []);
   await s.close();
 });
+
+test('larger text: off by default, on this device only, and still fits a narrow phone', async () => {
+  const s = await open(sim, { at, lang: 'tr', state: { tasks: [{ id: 'a', title: 'Müşteri sunumunun son halini gözden geçirip gönder', time: '11:00', date: '2026-12-24' }] } });
+  const height = () => s.page.locator('#closeSettings').evaluate(e => e.getBoundingClientRect().height);
+  await s.page.click('#openSettings'); await s.page.click('details.sect:has([data-s=big]) > summary');
+  const before = await height();
+  await s.page.check('[data-s=big]'); await s.run(1500);
+  assert.ok(await height() > before * 1.1);
+  await s.page.click('#closeSettings'); await s.page.setViewportSize({ width: 320, height: 568 }); await s.run(1500);
+  const outside = () => s.page.evaluate(() => [...document.querySelectorAll('button, input, select')].filter(e => e.offsetParent && e.getBoundingClientRect().right > innerWidth + 1).map(e => e.id || e.ariaLabel));
+  assert.deepEqual(await outside(), []);
+  await s.page.click('#fab'); await s.run(500);
+  assert.deepEqual(await outside(), []);
+  await s.close();
+});

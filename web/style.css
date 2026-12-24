@@ -474,3 +474,6 @@ input[type=range] { accent-color: var(--accent); }
   #settings input[type=checkbox]::after { content: none; }
   .sw { forced-color-adjust: none; } .sw[aria-pressed=true] { outline: 2px solid Highlight; }
 }
+/* Settings -> App -> Larger text: what you read gets a step larger. The top bar stays, or its buttons leave a small window. */
+:root[data-big] :is(main, .toast, .adder, dialog) { zoom: 1.08; }
+@media (min-width: 360px) { :root[data-big] :is(main, .toast, .adder, dialog) { zoom: 1.15; } }

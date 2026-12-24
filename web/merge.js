@@ -2,7 +2,7 @@
 // records merge one by one (the later change wins, a removed one has v: null) and go back into the state.
 const DAY = 864e5, LOG = 8 * DAY;
 // These belong to the device, not to you.
-const OWN_S = ['login', 'pipAt', 'volume', 'sound', 'alert', 'phoneGap', 'theme'], OWN_G = ['shutdown', 'shutdownAt', 'nightMode', 'warm', 'dim'];
+const OWN_S = ['login', 'pipAt', 'volume', 'sound', 'alert', 'phoneGap', 'theme', 'big'], OWN_G = ['shutdown', 'shutdownAt', 'nightMode', 'warm', 'dim'];
 const POWER = ['sleep', 'shutdown', 'lock'];
 const LISTS = { task: 'tasks', meal: 'meals', rem: 'reminders', cal: 'cals', timer: 'timers' };
 const KNOWN = ['set', 'guard', ...Object.keys(LISTS), 'snooze', 'spent', 'pc', 'done', 'stat', 'hid', 'note', 'log', 'pomo', 'quiet'];
