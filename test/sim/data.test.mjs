@@ -81,3 +81,32 @@ test('a copy of your day can be saved and put back; a wrong file changes nothing
   assert.deepEqual(s.errors, []);
   await s.close();
 });
+
+test('a damaged save still opens, and a copy of it is kept', async () => {
+  for (const bad of ['{"v":5,"settings":{},"tasks":"x"}', '{"v":5,"settings":{},"log":null}', '{"v":5,"settings":{},"tasks":[null,{"id":"a","title":"Kept","time":"15:00","date":"2026-12-24"}]}']) {
+    const s = await open(sim, { device: 'browser', at, state: {} });
+    await s.page.evaluate(() => { window.onpagehide = null; });
+    const page = await s.ctx.newPage(), errors = [];
+    page.on('pageerror', e => errors.push(String(e)));
+    await s.page.close();
+    await page.addInitScript(bad => { if (!sessionStorage.x) { localStorage.setItem('lumina', bad); sessionStorage.x = 1; } }, bad);
+    await page.clock.install({ time: at }); await page.goto(sim.url); await page.clock.runFor(2000);
+    assert.deepEqual(errors, [], bad);
+    assert.equal(await page.textContent('#clock'), '10:00');
+    assert.equal(await page.evaluate(() => localStorage.getItem('lumina:broken')), bad);
+    if (bad.includes('Kept')) assert.match(await page.innerText('#plan'), /Kept/);
+    await s.close();
+  }
+});
+
+test('the back button leaves Settings, not Lumina', async () => {
+  const s = await open(sim, { device: 'browser', at });
+  await s.page.clock.resume();
+  for (let i = 0; i < 2; i++) {
+    await s.page.click('#openSettings'); await s.page.goBack(); await s.page.waitForSelector('#home', { state: 'visible' });
+    assert.ok(s.page.url().startsWith(sim.url));
+    await s.page.click('#openSettings'); await s.page.click('#closeSettings'); await s.page.waitForSelector('#home', { state: 'visible' });
+  }
+  assert.deepEqual(s.errors, []);
+  await s.close();
+});

@@ -64,6 +64,12 @@ function load() {
   } catch {}
   const raw = localStorage.getItem(KEY) ?? (TEST ? null : localStorage.getItem('dailydoro'));
   try { saved = JSON.parse(raw) || {}; } catch { try { localStorage.setItem(KEY + ':broken', raw); } catch {} } // unreadable: keep a copy before starting fresh
+  for (const k of ['tasks', 'meals', 'reminders', 'cals', 'timers', 'log', 'snooze']) { // a damaged list must not stop Lumina from opening
+    const v = saved[k];
+    if (v === undefined || (k === 'meals' && v && !Array.isArray(v)) || (Array.isArray(v) && v.every(x => x && typeof x === 'object'))) continue; // old meals were an object
+    try { localStorage.setItem(KEY + ':broken', raw); } catch {}
+    if (Array.isArray(v)) saved[k] = v.filter(x => x && typeof x === 'object'); else delete saved[k];
+  }
   const d = structuredClone(DEFAULT), fresh = !saved.settings;
   const s = {
     ...d, ...saved, settings: { ...d.settings, ...saved.settings }, guards: { ...d.guards, ...saved.guards },
@@ -1173,9 +1179,13 @@ function show(view) {
   openAdder(false);
   if (view === 'week') { $('week').dataset.k = ''; renderWeek(now()); }
   if (view === 'settings') for (const sel of $('settings').querySelectorAll('select[hidden]')) sel.syncSeg?.();
+  // the back button (browser, installed web app) comes back here instead of leaving
+  if (view === 'home') { if (history.state?.view) history.back(); }
+  else if (view !== 'intro' && !history.state?.view) history.pushState({ view }, '');
   scrollTo(0, 0);
   if (view !== 'home') { const h = $(view).querySelector('h1, h2'); h?.setAttribute('tabindex', '-1'); h?.focus(); }
 }
+addEventListener('popstate', () => { if (!history.state?.view && $('home').hidden && $('intro').hidden) show('home'); });
 $('openSettings').onclick = () => show($('settings').hidden ? 'settings' : 'home');
 $('closeSettings').onclick = () => show('home');
 $('openWeek').onclick = () => show('week');
