@@ -115,6 +115,7 @@ function load() {
   const old = dayKey(t - 400 * 864e5); // keep a year of habit ticks and focus stats
   for (const k in s.done) if (k < old) delete s.done[k];
   for (const k in s.stats) if (k < old) delete s.stats[k];
+  if (raw === null) s.since = t; // a brand new Lumina: what was before this moment wasn't missed
   if (TEST && fresh) seed(s, t, today);
   return s;
 }
@@ -129,7 +130,29 @@ function rollOver() {
   sync ? sync.auto(carry) : carry();
 }
 let lastSave = 0;
-const save = () => { lastSave = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} sync?.saved(); };
+let warnedFull = 0;
+const save = () => {
+  lastSave = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(S)); warnedFull = 0; } catch {
+    try { localStorage.setItem(KEY, JSON.stringify({ ...S, cal: { events: [], at: 0 } })); } catch { // the calendar cache is read again; your day can't be
+      if (Date.now() - warnedFull > 5 * MIN) { warnedFull = Date.now(); setTimeout(() => showAlert({ text: tr('Not saved: storage is full. Remove an imported calendar or old meeting notes.'), acts: [], ring: false, icon: '', key: 'unsaved', at: Date.now() })); }
+    }
+  }
+  sync?.saved();
+};
+// The web version can be open twice (a tab and the installed app). Each saves the whole day, so take in what the other saved before writing over it.
+const LISTED = ['tasks', 'meals', 'reminders', 'cals', 'timers'];
+addEventListener('storage', e => {
+  if (e.key !== KEY || !e.newValue) return;
+  let next; try { next = JSON.parse(e.newValue); } catch { return; }
+  for (const k of LISTED) { // the same objects, new content: an open form or an alert may be holding on to them
+    const old = new Map(S[k].map(x => [x.id, x]));
+    next[k] = (next[k] || []).map(v => { const x = old.get(v.id); if (!x) return v; for (const p in x) if (!(p in v)) delete x[p]; return Object.assign(x, v); });
+  }
+  if (!next.cal?.at && S.cal.at) next.cal = S.cal;
+  Object.assign(S, next);
+  renderRems(); planKey = ''; tick();
+});
 let sync = null; // set at the end, when signed-in devices are possible at all
 const saveAll = () => { save(); sync?.flush(); };
 addEventListener('pagehide', saveAll);
@@ -602,6 +625,7 @@ function tick() {
   const once = (id, ms, fn) => { if (ms !== null && t >= ms && t - ms < 30 * MIN && S.fired[id] !== dk(ms)) { S.fired[id] = dk(ms); save(); fn(); } }; // keyed by the alert's own day, so the wake-up day change can't repeat it
   for (const x of todays()) if (x.time && !isDone(x)) {
     const ms = taskMs(x);
+    if ((x.meal || x.id === 'vitamins') && ms < S.since) continue;
     once('task:' + x.id, ms, () => taskAlert(x));
     if (t >= ms) continue; // due: its heads-up is no longer news
     if (taskLead(x) > 0) once('lead:' + x.id, ms - taskLead(x) * MIN, () => notify(`${x.title} at ${x.time}`, 'remind'));
@@ -640,7 +664,7 @@ function tick() {
     }
   } else if (!away) for (const r of S.reminders) S.last[r.id] = Math.floor(t / MIN) * MIN; // night or paused: start counting again, no burst afterwards (whole minutes: the plan redraws once a minute, not every second)
   // Working alone, nobody asks: a push when the workday starts without you (and once more an hour later), and a look back at its end.
-  if (s.coach && !away && !quiet && !busy && awake && s.workDays.includes(keyDate(k).getDay())) {
+  if (s.coach && S.introSeen && !away && !quiet && !busy && awake && s.workDays.includes(keyDate(k).getDay())) {
     const from = dailyMs(s.workAt, t), to = dailyMs(s.workEnd, t), first = id => S.fired[id] !== k && (S.fired[id] = k);
     const left = todays().filter(x => !x.meal && !x.daily && !isDone(x)), n = todays().filter(x => !x.meal && isDone(x)).length;
     if (t >= from + 15 * MIN && t < to && !P.running && stat().focus + liveFocus(t) < 60) {
@@ -702,6 +726,7 @@ function plan(t) {
   for (const x of todays()) {
     if (isDone(x)) continue;
     const ms = taskMs(x);
+    if ((x.meal || x.id === 'vitamins') && ms < S.since) continue; // Lumina's own items from before it was installed
     add(ms, x.meal ? 'meal' : x.daily ? 'habit' : 'task', x.title, { task: x });
     if (x.meal && +s.prep > 0) add(ms - s.prep * MIN, 'prep', `Cook or order ${x.title.toLowerCase()}`, { meal: x });
   }

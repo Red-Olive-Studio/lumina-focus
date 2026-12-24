@@ -119,6 +119,7 @@ const WORDS = {
   "This calendar isn't public. Use its secret iCal address, or import an export file.": 'Bu takvim herkese açık değil. Gizli iCal adresini kullanın ya da dışa aktarma dosyasını içe aktarın.',
   'This is not a web link.': 'Bu bir web bağlantısı değil.', 'Could not load. Check your connection.': 'Yüklenemedi. İnternetinizi kontrol edin.',
   'Calendar links sync in the desktop and phone apps. In a browser, import a file instead.': 'Takvim bağlantıları masaüstü ve telefon uygulamasında eşitlenir. Tarayıcıda bunun yerine dosya içe aktarın.',
+  'Not saved: storage is full. Remove an imported calendar or old meeting notes.': 'Kaydedilemedi: depo dolu. İçe aktarılan bir takvimi ya da eski toplantı notlarını silin.',
   'That is not a web link. Paste the iCal address that starts with https://': 'Bu bir web bağlantısı değil. https:// ile başlayan iCal adresini yapıştırın.',
   'No calendar found in that file.': 'Bu dosyada takvim bulunamadı.', 'That file is too big to keep. Export one calendar at a time.': 'Bu dosya saklamak için çok büyük. Takvimleri tek tek dışa aktarın.',
   'Evening': 'Akşam', 'Screen-time nudge after': 'Ekran süresi uyarısı, şu kadar sonra', 'Screen-time nudge after, minutes': 'Ekran süresi uyarısı, dakika',
