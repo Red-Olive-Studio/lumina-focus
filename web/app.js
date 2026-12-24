@@ -1067,7 +1067,7 @@ function draft() {
   const passed = !daily && time && +keyDate(date) + hm(time) * MIN + MIN <= t ? ` (${tr('already passed')})` : '';
   const extra = [task.alarm && tr('with alarm'), time && task.lead && tr(`${task.lead} min heads-up`)].filter(Boolean).map(x => ', ' + x).join('');
   // what looks like a time but stayed in the name would never ring: say so before it's added
-  const missed = !editing && !time && /\d[:.]\d\d|(?<!\p{L})saat \d|(?<!\p{L})at \d{1,2}$|\d ?(am|pm)(?!\p{L})|(?<!\p{L})(noon|öğlen|akşam \d|sabah \d)/iu.test(p.title) ? `. ${tr('No time set: use the time box.')}` : '';
+  const missed = !editing && !time && /\d:\d\d|(?<![\d.,$€£₺])\d\d\.[0-5]\d(?![\d%]| ?(?:tl|lira|usd|eur|km|kg|[$€£₺]))|(?<!\p{L})saat \d|(?<!\p{L})at \d{1,2}$|\d ?(am|pm)(?!\p{L})|(?<!\p{L})(noon|öğlen|akşam \d|sabah \d)/iu.test(p.title) ? `. ${tr('No time set: use the time box.')}` : '';
   return { task, text: `${when}: ${p.title}${extra}${passed}${missed}` };
 }
 function updAdder() {

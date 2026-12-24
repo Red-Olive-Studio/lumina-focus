@@ -150,7 +150,7 @@ test('typing a time the Turkish way sets it, and one we cannot read is said out 
   assert.match(await preview('saat 15:00 toplantı'), /^Bugün 15:00: toplantı/);
   assert.match(await preview('20 dk sonra fırın'), /^fırın: 20 dk zamanlayıcı/);
   assert.match(await preview('öğlen yemek'), /Saat ayarlanmadı/);
-  assert.doesNotMatch(await preview('süt al'), /Saat ayarlanmadı/);
+  for (const t of ['süt al', 'Sürüm 2.10', 'Fatura 12.00 TL öde']) assert.doesNotMatch(await preview(t), /Saat ayarlanmadı/, t);
   assert.deepEqual(s.errors, []); await s.close();
 });
 
