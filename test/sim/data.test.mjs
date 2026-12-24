@@ -142,3 +142,14 @@ test('two tabs: a task alarm and a timer show in both, so the one you are lookin
     await s.close();
   }
 });
+
+test('typing a time the Turkish way sets it, and one we cannot read is said out loud', async () => {
+  const s = await open(sim, { at: +new Date('2026-12-24T10:00:00+03:00'), lang: 'tr', state: { settings: { coach: false } } }), p = s.page;
+  const preview = async t => { await p.fill('#aTitle', t); await s.run(300); return p.textContent('#aPreview'); };
+  await p.click('#fab');
+  assert.match(await preview('saat 15:00 toplantı'), /^Bugün 15:00: toplantı/);
+  assert.match(await preview('20 dk sonra fırın'), /^fırın: 20 dk zamanlayıcı/);
+  assert.match(await preview('öğlen yemek'), /Saat ayarlanmadı/);
+  assert.doesNotMatch(await preview('süt al'), /Saat ayarlanmadı/);
+  assert.deepEqual(s.errors, []); await s.close();
+});

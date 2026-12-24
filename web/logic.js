@@ -75,16 +75,39 @@ function weekdays(s) {
 // Does a repeating task come on this day? Without `days` it's every day.
 export const onDay = (x, key) => !x.days?.length || x.days.includes(keyDate(key).getDay());
 
+// Times written the Turkish way ("saat 15", "15.00", "9da", "akşam 8'de") become "HH:MM" before parsing.
+// Only what can't easily be something else: a bare hour or a dotted time must open or close the text.
+const EK = "(?:'?(?:te|ta|de|da)(?!\\p{L}))";
+function spoken(s) {
+  const edge = (at, len) => !s.slice(0, at).replace(/^(?:(?:bugün|yarın|yarin|her ?gün) )+/i, '').trim() || at + len === s.length;
+  const out = (all, part, h, min, at) => {
+    h = +h;
+    if (part && /^akşam$/i.test(part) && h < 12) h += 12;
+    else if (!part && min === undefined && h < 7) return all; // "saat 3" could be either; don't guess
+    return (h < 24 && +(min || 0) < 60 && clock(h, min ?? '0')) || all;
+  };
+  const before = "(?<![\\p{L}\\d.,:])";
+  s = s.replace(new RegExp(`${before}(?<!(?:\\d|yarım|bir) )(?:(sabah|akşam) )?saat (\\d{1,2})(?:[:.](\\d\\d))?(${EK})?(?![\\p{L}\\d]|[.,:]\\d)`, 'giu'),
+    (all, part, h, min, ek, at) => (min !== undefined || ek || edge(at, all.length) ? out(all, part, h, min, at) : all));
+  s = s.replace(new RegExp(`${before}(?:(sabah|akşam) )?(\\d{1,2})(?:[:.](\\d\\d))?${EK}`, 'giu'),
+    (all, part, h, min, at) => (min !== undefined || part || edge(at, all.length) ? out(all, part, h, min, at) : all));
+  return s.replace(new RegExp(`${before}(\\d\\d)\\.(00|15|30|45)(?![\\p{L}\\d%]|[.,]\\d)`, 'gu'),
+    (all, h, min, at) => (edge(at, all.length) ? out(all, '', h, min) : all));
+}
+
 // Typing it all in the name works too: "14:30 Call mom", "tomorrow 9am Dentist", "Gym fri 6pm",
 // "9am Vitamins daily", "20m tea" (timer), "Read" (to-do), and in Turkish "yarın 9:00 Dişçi", "Vitamin her gün".
 // `days` = days from today.
 export function parseAdd(text, now = new Date()) {
-  let s = text.trim().replace(/\s+/g, ' '), daily = false, days = null, m, d, time = '';
+  let s = spoken(text.trim().replace(/\s+/g, ' ').replace(/(?<!\p{L})yarım saat sonra(?!\p{L})/iu, '30 dk sonra')), daily = false, days = null, m, d, time = '';
   let rep = null; // "Invoices every monday 10:00", "Plan weekdays 9:30", "Gym her salı"
   if ((m = s.match(/^(.+?) ((?:every|her) )?(\p{L}+(?: ?(?:,|&| and | ve ) ?\p{L}+)*|hafta (?:içi|sonu))((?: at)? \d{1,2}(?::\d{2})? ?(?:am|pm)?)?$/iu)) && (m[2] || /^(week|work|hafta)/i.test(m[3])) && (rep = weekdays(m[3]))) { daily = true; s = m[1] + (m[4] || ''); }
-  if ((m = s.match(/ (daily|every ?day|her ?gün)$/i))) { daily = true; s = s.slice(0, m.index); }
-  if ((m = s.match(/^(\d+(?:\.\d+)?) ?(m|mins?|minutes?|h|hrs?|hours?|dk|dakika|sa|saat)(?!\p{L}) ?(.*)$/iu)))
-    return +m[1] > 0 ? { timer: true, min: +m[1] * (/^(h|sa)/i.test(m[2]) ? 60 : 1), label: m[3] } : null;
+  if ((m = s.match(/ (?:daily|every ?day|her ?gün)((?: at)? \d{1,2}(?::\d{2})? ?(?:am|pm)?)?$/i))) { daily = true; s = s.slice(0, m.index) + (m[1] || ''); }
+  // a timer: "20m tea", "in 20 minutes tea", "20 dk sonra fırın", "tea in 20 min", "fırın 20 dk sonra"
+  const U = '(m|mins?|minutes?|h|hrs?|hours?|dk|dakika|sa|saat)(?!\\p{L})', N = '(\\d+(?:\\.\\d+)?) ?';
+  const timer = (n, unit, label) => (+n > 0 ? { timer: true, min: +n * (/^(h|sa)/i.test(unit) ? 60 : 1), label } : null);
+  if ((m = s.match(new RegExp(`^(?:in )?${N}${U} ?(.*)$`, 'iu')))) return timer(m[1], m[2], m[3].replace(/^(?:sonra|later)(?!\p{L}) ?/iu, ''));
+  if ((m = s.match(new RegExp(`^(.+?) in ${N}${U}$`, 'iu'))) || (m = s.match(new RegExp(`^(.+?) ${N}${U} sonra$`, 'iu')))) return timer(m[2], m[3], m[1]);
   if ((m = s.match(/^(?:on )?(\p{L}+) (.+)$/iu)) && (d = dayOff(m[1], now)) !== null) { days = d; s = m[2]; }
   const T = '(\\d{1,2})(?::(\\d{2}))? ?(am|pm)?';
   let t;
