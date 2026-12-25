@@ -600,12 +600,16 @@ function tick() {
 
   const awake = inWindow(nowMin(new Date(t)), hm(s.wake), hm(s.bed)), quiet = t < S.quietUntil;
   const once = (id, ms, fn) => { if (ms !== null && t >= ms && t - ms < 30 * MIN && S.fired[id] !== dk(ms)) { S.fired[id] = dk(ms); save(); fn(); } }; // keyed by the alert's own day, so the wake-up day change can't repeat it
-  for (const x of todays()) if (x.time && !isDone(x)) {
+  // A heads-up can fall before wake-up while its task is after it (07:05, 15 min before): look at tomorrow's too.
+  const nextK = dayKey(addDays(keyDate(k), 1)), early = S.tasks.filter(y => !y.daily && y.time && taskDay(y) === nextK);
+  for (const x of [...todays(), ...early]) if (x.time && !isDone(x)) {
     const ms = taskMs(x);
-    once('task:' + x.id, ms, () => taskAlert(x));
-    if (t >= ms) continue; // due: its heads-up is no longer news
-    if (taskLead(x) > 0) once('lead:' + x.id, ms - taskLead(x) * MIN, () => notify(`${x.title} at ${x.time}`, 'remind'));
-    if (x.meal && +s.prep > 0) once('prep:' + x.id, ms - s.prep * MIN, () => notify(`Cook or order ${x.title.toLowerCase()}`, 'remind'));
+    if (!early.includes(x)) once('task:' + x.id, ms, () => taskAlert(x));
+    for (const m of x.daily && onDay(x, nextK) ? [ms, dailyMs(x.time, t + 864e5)] : [ms]) {
+      if (t >= m) continue; // due: its heads-up is no longer news
+      if (taskLead(x) > 0) once('lead:' + x.id, m - taskLead(x) * MIN, () => notify(`${x.title} at ${x.time}`, 'remind'));
+      if (x.meal && +s.prep > 0) once('prep:' + x.id, m - s.prep * MIN, () => notify(`Cook or order ${x.title.toLowerCase()}`, 'remind'));
+    }
   }
   for (const e of S.cal.events) if (!e.allDay && shown(e) && leadOf(e) >= 0)
     once(`cal:${e.start}:${e.title}`, e.start - leadOf(e) * MIN, () => notify(leadOf(e) ? `${e.title} at ${clockOf(e.start)}` : `${e.title} starts now`, 'remind', [...joinAct(e), ['Notes', () => openNote(e)]]));
@@ -733,8 +737,8 @@ function plan(t) {
     const key = dayKey(addDays(new Date(start), d)), items = [];
     for (const x of S.tasks) if (!x.daily && taskDay(x) === key && !isDone(x)) items.push({ ms: taskMs(x), kind: 'task', title: x.title, task: x, day: true });
     for (const x of S.tasks) if (x.daily && x.days?.length && onDay(x, key)) items.push({ ms: x.time ? dailyMs(x.time, +keyDate(key) + 12 * 60 * MIN) : null, kind: 'habit', title: x.title, task: x, day: true, ahead: true });
-    // tomorrow's events before wake-up are already in today's list
-    for (const e of S.cal.events.filter(shown)) if (dayKey(e.start) === key && (e.allDay || e.start >= end)) items.push({ ms: e.start, kind: 'event', title: e.title, ev: e, allDay: e.allDay, day: true });
+    // tomorrow's events before wake-up are already in today's list; all-day ones show on every day they cover
+    for (const e of S.cal.events.filter(shown)) if (e.allDay ? dayKey(e.start) <= key && dayKey(e.end - 1) >= key : dayKey(e.start) === key && e.start >= end) items.push({ ms: e.start, kind: 'event', title: e.title, ev: e, allDay: e.allDay, day: true });
     items.sort((a, b) => (a.allDay ? -1 : a.ms ?? Infinity) - (b.allDay ? -1 : b.ms ?? Infinity));
     if (items.length) days.push([dayLabel(key, keyDate(k), LOC), items]);
   }
@@ -1002,7 +1006,8 @@ function draft() {
   const t = now(), title = A.title.value.trim(), whenTxt = A.when.value.trim(), w = whenTxt ? parseWhen(whenTxt) : null;
   if (whenTxt && !w) return { err: 'Use a time like 14:30 or a length like 20m' };
   if (editing && w?.min) return { err: 'Use a time like 14:30' };
-  const p = editing ? title && { title, time: '', days: 0 } : title ? parseAdd(title, new Date(t)) : null; // editing: the name is just a name
+  let p = editing ? title && { title, time: '', days: 0 } : title ? parseAdd(title, new Date(t)) : null; // editing: the name is just a name
+  if (w?.time && p?.timer) p = { time: '', title, daily: false, days: 0 }; // "20m tea" at 14:30: a task by that name, not a timer
   if (w?.min || (!w && p?.timer)) {
     const min = w?.min ?? p.min, label = (w ? title : p.label) || 'Timer', end = t + min * MIN;
     const hint = /^\d{1,2}$/.test(whenTxt) ? ` (for ${whenTxt} o'clock, type ${whenTxt}:00)` : ''; // a bare "9" means minutes
@@ -1152,9 +1157,11 @@ $('calFile').onchange = async e => {
     for (const x of list) {
       if (!/BEGIN:VCALENDAR/i.test(x.text)) continue;
       const name = x.name.replace(/\.ics$/i, '').replace(/@.*$/, '').replace(/_/g, ' ').trim().slice(0, 40) || 'Calendar';
-      const old = S.cals.find(c => c.file && c.name === name), id = old?.id || crypto.randomUUID();
+      // matched by the file's own name, so a renamed (or "Work 2") import is still replaced, not added again
+      const old = S.cals.find(c => c.file && (c.src ?? c.name) === name), id = old?.id || crypto.randomUUID();
       localStorage.setItem(fileKey(id), pruneIcs(x.text, dayStart())); // before adding, so a file too big to keep adds nothing
-      if (!old) S.cals.push({ id, name: freeName(name), url: 'file', file: true, color: CAL_COLORS[S.cals.length % CAL_COLORS.length] });
+      if (old) old.src = name;
+      else S.cals.push({ id, name: freeName(name), src: name, url: 'file', file: true, color: CAL_COLORS[S.cals.length % CAL_COLORS.length] });
       n++;
     }
   } catch (x) { if (x?.name === 'QuotaExceededError') err = 'That file is too big to keep. Export one calendar at a time.'; }

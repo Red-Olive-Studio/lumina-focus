@@ -128,8 +128,8 @@ test('calendar: time zones and monthly rules', () => {
   const ny = calEvents(cal(['UID:a', 'DTSTART;TZID=America/New_York:20261110T090000', 'SUMMARY:NY'], ['UID:b', 'DTSTART;TZID="America/New_York":20260701T090000', 'SUMMARY:NY2']), from, to);
   assert.equal(ny.find(e => e.title === 'NY').start, Date.UTC(2026, 10, 10, 14));
   assert.equal(ny.find(e => e.title === 'NY2').start, Date.UTC(2026, 6, 1, 13));
-  // Outlook's Windows zone names aren't IANA: read as local time instead of failing
-  assert.equal(calEvents(cal(['UID:c', 'DTSTART;TZID=W. Europe Standard Time:20261110T090000']), from, to)[0].start, new Date(2026, 10, 10, 9).getTime());
+  // a zone name nobody knows (Outlook's custom ones): read as local time instead of failing
+  assert.equal(calEvents(cal(['UID:c', 'DTSTART;TZID=Customized Time Zone:20261110T090000']), from, to)[0].start, new Date(2026, 10, 10, 9).getTime());
   const days = rule => calEvents(cal(['UID:m', 'DTSTART:20260113T100000', 'RRULE:' + rule, 'SUMMARY:M']), from, to).map(e => new Date(e.start).getDate());
   assert.deepEqual(days('FREQ=MONTHLY;BYDAY=2TU;COUNT=4'), [13, 10, 10, 14]); // 2nd Tuesday: Jan, Feb, Mar, Apr 2026
   assert.deepEqual(days('FREQ=MONTHLY;BYDAY=-1FR;COUNT=3'), [30, 27, 27]); // last Friday
@@ -283,4 +283,12 @@ test('streak: only the days a habit is meant for count', () => {
   assert.equal(streak(done, 'x', new Date(2027, 0, 13), mon), 2);
   assert.equal(streak(done, 'x', new Date(2027, 0, 18), mon), 2); // today's not ticked yet
   assert.equal(streak(done, 'x', new Date(2027, 0, 13), () => false), 0);
+});
+
+test('calendar: Outlook Windows zone names', () => {
+  const ev = (tz, at) => calEvents(['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:w', `DTSTART;TZID="${tz}":${at}`, 'SUMMARY:Sync', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'), 0, 4e12)[0].start;
+  assert.equal(ev('Turkey Standard Time', '20261110T090000'), Date.UTC(2026, 10, 10, 6)); // Istanbul is UTC+3 all year
+  assert.equal(ev('W. Europe Standard Time', '20260710T090000'), Date.UTC(2026, 6, 10, 7)); // Berlin in summer
+  assert.equal(ev('Eastern Standard Time', '20261110T090000'), Date.UTC(2026, 10, 10, 14)); // New York in winter
+  assert.equal(ev('Europe/Istanbul', '20261110T090000'), Date.UTC(2026, 10, 10, 6)); // IANA names still work
 });

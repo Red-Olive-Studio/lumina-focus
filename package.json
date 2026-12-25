@@ -8,7 +8,7 @@
   "scripts": {
     "start": "electron .",
     "web": "npx --yes serve web",
-    "test": "node --test test/logic.test.mjs test/phone.test.mjs test/merge.test.mjs",
+    "test": "node --test test/logic.test.mjs test/phone.test.mjs test/merge.test.mjs test/i18n.test.mjs",
     "test:sim": "node --test test/sim/alerts.test.mjs test/sim/day.test.mjs",
     "test:sync": "node --test server/test.mjs test/sim/sync.test.mjs test/sim/sync2.test.mjs",
     "personas": "node test/sim/personas.mjs",

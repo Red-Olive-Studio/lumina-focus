@@ -119,7 +119,36 @@ export const soon = ms => ms < 6e4 ? 'now' : ms < 36e5 ? `${Math.round(ms / 6e4)
 export const until = (ms, now) => { const s = (ms - now) / 1000; return s < 60 ? 'now' : s < 3600 ? `in ${Math.round(s / 60)} min` : `in ${dur(s)}`; };
 
 // ---- calendar: read an iCal (.ics) feed, e.g. Google's "secret address in iCal format" ----
-// A wall-clock time in an IANA zone (TZID=Europe/Amsterdam) -> epoch ms. Unknown zones (Outlook's Windows names) fall back to this PC's time.
+// Outlook and Exchange write Windows zone names (TZID=W. Europe Standard Time); these are the IANA zones they mean (CLDR's main pick).
+// shortcut: the common zones only; a missing one falls back to this PC's time, as before. Add it here when someone's feed needs it.
+const WIN_TZ = {
+  'UTC': 'UTC', 'GMT Standard Time': 'Europe/London', 'Greenwich Standard Time': 'Atlantic/Reykjavik',
+  'W. Europe Standard Time': 'Europe/Berlin', 'Romance Standard Time': 'Europe/Paris', 'Central Europe Standard Time': 'Europe/Budapest',
+  'Central European Standard Time': 'Europe/Warsaw', 'GTB Standard Time': 'Europe/Bucharest', 'FLE Standard Time': 'Europe/Kiev',
+  'E. Europe Standard Time': 'Europe/Chisinau', 'Turkey Standard Time': 'Europe/Istanbul', 'Russian Standard Time': 'Europe/Moscow',
+  'Belarus Standard Time': 'Europe/Minsk', 'Kaliningrad Standard Time': 'Europe/Kaliningrad', 'Azores Standard Time': 'Atlantic/Azores',
+  'Israel Standard Time': 'Asia/Jerusalem', 'Egypt Standard Time': 'Africa/Cairo', 'South Africa Standard Time': 'Africa/Johannesburg',
+  'W. Central Africa Standard Time': 'Africa/Lagos', 'E. Africa Standard Time': 'Africa/Nairobi', 'Morocco Standard Time': 'Africa/Casablanca',
+  'Jordan Standard Time': 'Asia/Amman', 'Middle East Standard Time': 'Asia/Beirut', 'Arabic Standard Time': 'Asia/Baghdad',
+  'Arab Standard Time': 'Asia/Riyadh', 'Arabian Standard Time': 'Asia/Dubai', 'Iran Standard Time': 'Asia/Tehran',
+  'Azerbaijan Standard Time': 'Asia/Baku', 'Georgian Standard Time': 'Asia/Tbilisi', 'Caucasus Standard Time': 'Asia/Yerevan',
+  'Afghanistan Standard Time': 'Asia/Kabul', 'Pakistan Standard Time': 'Asia/Karachi', 'West Asia Standard Time': 'Asia/Tashkent',
+  'India Standard Time': 'Asia/Kolkata', 'Sri Lanka Standard Time': 'Asia/Colombo', 'Nepal Standard Time': 'Asia/Kathmandu',
+  'Central Asia Standard Time': 'Asia/Almaty', 'Bangladesh Standard Time': 'Asia/Dhaka', 'SE Asia Standard Time': 'Asia/Bangkok',
+  'China Standard Time': 'Asia/Shanghai', 'Singapore Standard Time': 'Asia/Singapore', 'Taipei Standard Time': 'Asia/Taipei',
+  'W. Australia Standard Time': 'Australia/Perth', 'Tokyo Standard Time': 'Asia/Tokyo', 'Korea Standard Time': 'Asia/Seoul',
+  'Cen. Australia Standard Time': 'Australia/Adelaide', 'AUS Central Standard Time': 'Australia/Darwin', 'E. Australia Standard Time': 'Australia/Brisbane',
+  'AUS Eastern Standard Time': 'Australia/Sydney', 'Tasmania Standard Time': 'Australia/Hobart', 'New Zealand Standard Time': 'Pacific/Auckland',
+  'Hawaiian Standard Time': 'Pacific/Honolulu', 'Alaskan Standard Time': 'America/Anchorage', 'Pacific Standard Time': 'America/Los_Angeles',
+  'US Mountain Standard Time': 'America/Phoenix', 'Mountain Standard Time': 'America/Denver', 'Central Standard Time': 'America/Chicago',
+  'Central Standard Time (Mexico)': 'America/Mexico_City', 'Canada Central Standard Time': 'America/Regina', 'Central America Standard Time': 'America/Guatemala',
+  'Eastern Standard Time': 'America/New_York', 'US Eastern Standard Time': 'America/Indiana/Indianapolis', 'SA Pacific Standard Time': 'America/Bogota',
+  'Atlantic Standard Time': 'America/Halifax', 'Venezuela Standard Time': 'America/Caracas', 'SA Western Standard Time': 'America/La_Paz',
+  'Pacific SA Standard Time': 'America/Santiago', 'Newfoundland Standard Time': 'America/St_Johns', 'E. South America Standard Time': 'America/Sao_Paulo',
+  'Argentina Standard Time': 'America/Argentina/Buenos_Aires', 'SA Eastern Standard Time': 'America/Cayenne', 'Montevideo Standard Time': 'America/Montevideo',
+};
+const ianaTz = tz => tz && (WIN_TZ[tz] ?? tz);
+// A wall-clock time in an IANA zone (TZID=Europe/Amsterdam) -> epoch ms. Unknown zones fall back to this PC's time.
 function zoned(y, mo, d, h, mi, s, tz) {
   const local = new Date(y, mo - 1, d, h, mi, s).getTime();
   if (!tz) return local;
@@ -211,7 +240,7 @@ export function calEvents(text, from, to) {
     const i = line.indexOf(':');
     if (!ev || i < 0) continue;
     const [nm, ...params] = line.slice(0, i).split(';'), name = nm.toUpperCase(), v = line.slice(i + 1);
-    const tz = params.find(p => p.startsWith('TZID='))?.slice(5).replace(/^"|"$/g, '');
+    const tz = ianaTz(params.find(p => p.toUpperCase().startsWith('TZID='))?.slice(5).replace(/^"|"$/g, ''));
     const text = v.replace(/\\n/gi, ' ').replace(/\\(.)/g, '$1');
     if (name === 'SUMMARY') ev.title = text;
     else if (name === 'LOCATION') ev.loc = text;
